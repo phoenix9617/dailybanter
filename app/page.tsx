@@ -714,6 +714,7 @@ export default function DailyBanterApp() {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "register">("register");
   const [authUsername, setAuthUsername] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authError, setAuthError] = useState("");
 
@@ -897,6 +898,7 @@ export default function DailyBanterApp() {
       body: JSON.stringify({
         action: authMode,
         username: authUsername,
+        email: authEmail,
         password: authPassword,
       }),
     });
@@ -907,6 +909,7 @@ export default function DailyBanterApp() {
     }
     setUser(data.user);
     setAuthUsername("");
+    setAuthEmail("");
     setAuthPassword("");
     setIsAuthOpen(false);
     await refreshData();
@@ -2463,6 +2466,20 @@ export default function DailyBanterApp() {
                 className="w-full bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#40B9F5]"
               />
             </div>
+
+                        {authMode === "register" && (
+              <div>
+                <label className="block text-xs font-semibold text-neutral-400 mb-1">Email</label>
+                <input
+                  type="email"
+                  required
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#40B9F5]"
+                />
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-semibold text-neutral-400 mb-1">Password</label>

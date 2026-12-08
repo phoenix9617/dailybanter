@@ -47,7 +47,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const { action, username, password } = await req.json();
+    const { action, username, email, password } = await req.json();
 
     if (action === "logout") {
       await clearSession();
@@ -59,12 +59,9 @@ export async function POST(req: Request) {
       .toLowerCase()
       .replace(/[^a-z0-9_]/g, "");
 
-    if (cleanUsername.length < 3 || cleanUsername.length > 24) {
-      return NextResponse.json(
-        { error: "Username must be 3-24 characters (letters, numbers, underscores)." },
-        { status: 400 }
-      );
-    }
+    const cleanEmail = String(email || "")
+      .trim()
+      .toLowerCase();
 
     if (!password || String(password).length < 6) {
       return NextResponse.json(
@@ -74,6 +71,20 @@ export async function POST(req: Request) {
     }
 
     if (action === "register") {
+      if (cleanUsername.length < 3 || cleanUsername.length > 24) {
+        return NextResponse.json(
+          { error: "Username must be 3-24 characters (letters, numbers, underscores)." },
+          { status: 400 }
+        );
+      }
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return NextResponse.json(
+          { error: "Please enter a valid email address." },
+          { status: 400 }
+        );
+      }
+
       const rl = checkRateLimit("register_global", 10, 10 * 60 * 1000);
       if (!rl.allowed) {
         return NextResponse.json(
@@ -82,15 +93,23 @@ export async function POST(req: Request) {
         );
       }
 
-      const existing = await prisma.user.findUnique({
+      const existingUsername = await prisma.user.findUnique({
         where: { username: cleanUsername },
       });
-      if (existing) {
+      if (existingUsername) {
         return NextResponse.json({ error: "Username is already taken." }, { status: 409 });
       }
+
+      const existingEmail = await prisma.user.findUnique({
+        where: { email: cleanEmail },
+      });
+      if (existingEmail) {
+        return NextResponse.json({ error: "Email is already registered." }, { status: 409 });
+      }
+
       const passwordHash = await bcrypt.hash(String(password), 10);
       const user = await prisma.user.create({
-        data: { username: cleanUsername, passwordHash },
+        data: { username: cleanUsername, email: cleanEmail, passwordHash },
       });
       await createSession({ id: user.id, username: user.username });
       return NextResponse.json({
@@ -106,7 +125,15 @@ export async function POST(req: Request) {
     }
 
     if (action === "login") {
-      const rl = checkRateLimit(`login:${cleanUsername}`, 8, 5 * 60 * 1000);
+      const identifier = cleanEmail.includes("@") ? cleanEmail : cleanUsername;
+      if (!identifier) {
+        return NextResponse.json(
+          { error: "Username or email is required." },
+          { status: 400 }
+        );
+      }
+
+      const rl = checkRateLimit(`login:${identifier}`, 8, 5 * 60 * 1000);
       if (!rl.allowed) {
         return NextResponse.json(
           { error: `Too many login attempts. Wait ${rl.retryAfterSec}s.` },
@@ -114,15 +141,16 @@ export async function POST(req: Request) {
         );
       }
 
-      const user = await prisma.user.findUnique({
-        where: { username: cleanUsername },
-      });
+      const user = cleanEmail.includes("@")
+        ? await prisma.user.findUnique({ where: { email: cleanEmail } })
+        : await prisma.user.findUnique({ where: { username: cleanUsername } });
+
       if (!user) {
-        return NextResponse.json({ error: "Invalid username or password." }, { status: 401 });
+        return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
       }
       const valid = await bcrypt.compare(String(password), user.passwordHash);
       if (!valid) {
-        return NextResponse.json({ error: "Invalid username or password." }, { status: 401 });
+        return NextResponse.json({ error: "Invalid credentials." }, { status: 401 });
       }
       await createSession({ id: user.id, username: user.username });
       const rep = await getUserRep(user.id);
