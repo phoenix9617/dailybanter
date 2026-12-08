@@ -1163,6 +1163,7 @@ export default function DailyBanterApp() {
     if (selectedPostId === postId) {
       setSelectedPostId(null);
                 setActiveProfile(null);
+                setActiveProfile(null);
     }
     if (editingPostId === postId) {
       setEditingPostId(null);
@@ -1333,6 +1334,7 @@ export default function DailyBanterApp() {
               setSortBy("hot");
               setSelectedPostId(null);
                 setActiveProfile(null);
+                setActiveProfile(null);
             }}
             className="flex items-center gap-2 text-left shrink-0"
           >
@@ -1445,6 +1447,7 @@ export default function DailyBanterApp() {
                 setSortBy("hot");
                 setSelectedPostId(null);
                 setActiveProfile(null);
+                setActiveProfile(null);
               }}
               className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                 activeBoard === "all" && feedMode === "default" && sortBy === "hot"
@@ -1463,6 +1466,7 @@ export default function DailyBanterApp() {
                 setSortBy("top");
                 setSelectedPostId(null);
                 setActiveProfile(null);
+                setActiveProfile(null);
               }}
               className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                 activeBoard === "all" && feedMode === "default" && sortBy === "top"
@@ -1479,6 +1483,7 @@ export default function DailyBanterApp() {
                 if (!requireAuth()) return;
                 setFeedMode(feedMode === "following" ? "default" : "following");
                 setSelectedPostId(null);
+                setActiveProfile(null);
                 setActiveProfile(null);
               }}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
@@ -1504,6 +1509,7 @@ export default function DailyBanterApp() {
                 setFeedMode(feedMode === "saved" ? "default" : "saved");
                 setSelectedPostId(null);
                 setActiveProfile(null);
+                setActiveProfile(null);
               }}
               className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                 feedMode === "saved"
@@ -1519,6 +1525,7 @@ export default function DailyBanterApp() {
               onClick={() => {
                 setFeedMode(feedMode === "spam" ? "default" : "spam");
                 setSelectedPostId(null);
+                setActiveProfile(null);
                 setActiveProfile(null);
               }}
               className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
@@ -1556,6 +1563,7 @@ export default function DailyBanterApp() {
                     setActiveBoard(board.slug);
                     setFeedMode("default");
                     setSelectedPostId(null);
+                setActiveProfile(null);
                 setActiveProfile(null);
                   }}
                   className={`w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-sm transition-colors ${
@@ -1599,6 +1607,149 @@ export default function DailyBanterApp() {
 
         {/* Center Feed Column */}
         <main className="max-w-[780px] mx-auto w-full space-y-2.5">
+      {activeProfile ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#1C2024]">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-[#40B9F5] text-black font-black text-xl flex items-center justify-center shrink-0">
+                {activeProfile.username.charAt(0).toUpperCase()}
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-xl font-extrabold text-white">{activeProfile.username}</h1>
+                  {activeProfile.flair && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#181C1F] text-[#63C6F7] text-xs font-medium">
+                      {activeProfile.flair}
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs text-neutral-400">u/{activeProfile.username}</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveProfile(null)}
+              className="px-3 py-1.5 rounded-full bg-[#14181B] hover:bg-[#181C1F] text-xs font-semibold text-neutral-300 flex items-center gap-1.5"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Back to Feed</span>
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-[#1C2024] pb-2">
+            {(["overview", "posts", "comments", "saved"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setProfileTab(tab)}
+                className={`px-4 py-2 rounded-full text-xs font-bold capitalize transition-colors ${
+                  profileTab === tab
+                    ? "bg-[#181C1F] text-white"
+                    : "text-neutral-400 hover:bg-[#0E1113] hover:text-neutral-200"
+                }`}
+              >
+                {tab === "posts"
+                  ? `Posts (${activeProfile.posts.length})`
+                  : tab === "comments"
+                  ? `Comments (${activeProfile.comments.length})`
+                  : tab === "saved"
+                  ? `Saved (${posts.filter((p) => p.isSaved).length})`
+                  : "Overview"}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 bg-[#0E1113] border border-[#1C2024] rounded-xl px-3.5 py-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (!requireAuth()) return;
+                setIsCreatePostOpen(true);
+              }}
+              className="px-3.5 py-1.5 rounded-full bg-[#14181B] hover:bg-[#181C1F] text-xs font-bold text-white border border-[#2A3036]"
+            >
+              + Create Post
+            </button>
+            <span className="text-[11px] text-neutral-500">
+              {activeProfile.posts.length + activeProfile.comments.length} contributions
+            </span>
+          </div>
+
+          {(profileTab === "overview" || profileTab === "posts") && (
+            <div className="space-y-2">
+              {profileTab === "posts" && activeProfile.posts.length === 0 ? (
+                <div className="bg-[#0E1113] rounded-2xl p-8 text-center text-xs text-neutral-500">
+                  No posts yet.
+                </div>
+              ) : (
+                activeProfile.posts.map((p) => (
+                  <div
+                    key={p.id}
+                    onClick={() => openPostThread(p.id)}
+                    className="p-3.5 rounded-xl bg-[#0E1113] hover:bg-[#14181B] border border-[#1C2024] cursor-pointer transition-colors"
+                  >
+                    <div className="text-[11px] text-neutral-400 mb-1">
+                      b/{p.board} ? u/{activeProfile.username} ? {timeAgo(p.createdAt)} ? {p.rep} Rep ? {p.commentCount} comments
+                    </div>
+                    <div className="text-sm font-bold text-neutral-100">{p.title}</div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {(profileTab === "overview" || profileTab === "comments") && (
+            <div className="space-y-2">
+              {profileTab === "comments" && activeProfile.comments.length === 0 ? (
+                <div className="bg-[#0E1113] rounded-2xl p-8 text-center text-xs text-neutral-500">
+                  No comments yet.
+                </div>
+              ) : (
+                activeProfile.comments.map((c) => (
+                  <div
+                    key={c.id}
+                    onClick={() => openPostThread(c.postId)}
+                    className="p-3.5 rounded-xl bg-[#0E1113] hover:bg-[#14181B] border border-[#1C2024] cursor-pointer transition-colors"
+                  >
+                    <div className="text-[11px] text-neutral-400 mb-1">
+                      b/{c.board} ? {c.postTitle} ? u/{activeProfile.username} commented {timeAgo(c.createdAt)}
+                    </div>
+                    <p className="text-xs text-neutral-200 line-clamp-3">{c.body}</p>
+                    <div className="text-[11px] text-neutral-500 mt-1.5">{c.rep} Rep</div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {profileTab === "saved" && (
+            <div className="space-y-2">
+              {posts.filter((p) => p.isSaved).length === 0 ? (
+                <div className="bg-[#0E1113] rounded-2xl p-8 text-center text-xs text-neutral-500">
+                  No saved posts yet.
+                </div>
+              ) : (
+                posts
+                  .filter((p) => p.isSaved)
+                  .map((p) => (
+                    <div
+                      key={p.id}
+                      onClick={() => openPostThread(p.id)}
+                      className="p-3.5 rounded-xl bg-[#0E1113] hover:bg-[#14181B] border border-[#1C2024] cursor-pointer transition-colors"
+                    >
+                      <div className="text-[11px] text-neutral-400 mb-1">
+                        b/{p.board} ? u/{p.author} ? {timeAgo(p.createdAt)}
+                      </div>
+                      <div className="text-sm font-bold text-neutral-100">{p.title}</div>
+                    </div>
+                  ))
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+
           {/* Top Reddit-style feed tabs & sort bar */}
           <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#1C2024]">
             <div className="flex items-center gap-1">
@@ -1980,10 +2131,108 @@ export default function DailyBanterApp() {
               })}
             </div>
           )}
-        </main>
+        
+        </>
+      )}</main>
 
         {/* Right Sidebar: Recent Posts & Charter */}
         <aside className=" lg:sticky lg:top-16 lg:self-start space-y-4">
+{activeProfile ? (
+
+          <div className="bg-[#0E1113] border border-[#1C2024] rounded-2xl overflow-hidden">
+            <div className="h-20 bg-gradient-to-r from-[#1D4ED8] via-[#40B9F5] to-[#0E7490]" />
+            <div className="p-4 space-y-4">
+              <div>
+                <h2 className="text-base font-extrabold text-white">{activeProfile.username}</h2>
+                <div className="flex flex-wrap items-center gap-2 mt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof navigator !== "undefined" && navigator.clipboard) {
+                        navigator.clipboard.writeText(window.location.href).catch(() => {});
+                      }
+                    }}
+                    className="px-3.5 py-1.5 rounded-full bg-[#181C1F] hover:bg-[#22272B] text-xs font-bold text-white"
+                  >
+                    Share
+                  </button>
+                  {user && user.username !== activeProfile.username && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleFollow(activeProfile.username)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold ${
+                        activeProfile.isFollowing
+                          ? "bg-[#181C1F] text-[#63C6F7]"
+                          : "bg-[#40B9F5] hover:bg-[#27A6E6] text-black"
+                      }`}
+                    >
+                      {activeProfile.isFollowing ? "Following" : "Follow"}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#1C2024]">
+                <div>
+                  <div className="text-sm font-extrabold text-white">{activeProfile.totalRep}</div>
+                  <div className="text-[11px] text-neutral-400">Total Rep</div>
+                </div>
+                <div>
+                  <div className="text-sm font-extrabold text-white">
+                    {activeProfile.posts.length + activeProfile.comments.length}
+                  </div>
+                  <div className="text-[11px] text-neutral-400">Contributions</div>
+                </div>
+                <div>
+                  <div className="text-sm font-extrabold text-white">{activeProfile.followersCount}</div>
+                  <div className="text-[11px] text-neutral-400">Followers</div>
+                </div>
+                <div>
+                  <div className="text-sm font-extrabold text-white">{timeAgo(activeProfile.createdAt)}</div>
+                  <div className="text-[11px] text-neutral-400">Account Age</div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#1C2024] text-xs">
+                <div className="bg-[#14181B] rounded-xl p-2.5">
+                  <div className="font-bold text-[#63C6F7]">{activeProfile.postRep}</div>
+                  <div className="text-[10px] uppercase text-neutral-500">Post Rep</div>
+                </div>
+                <div className="bg-[#14181B] rounded-xl p-2.5">
+                  <div className="font-bold text-neutral-200">{activeProfile.commentRep}</div>
+                  <div className="text-[10px] uppercase text-neutral-500">Comment Rep</div>
+                </div>
+              </div>
+
+              {user && user.username === activeProfile.username && (
+                <form onSubmit={handleSaveUserFlair} className="pt-2 border-t border-[#1C2024] space-y-2">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+                    User Flair
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      maxLength={32}
+                      value={profileFlairInput}
+                      onChange={(e) => setProfileFlairInput(e.target.value)}
+                      placeholder="Set your user flair..."
+                      className="flex-1 bg-[#14181B] border border-[#2A3036] rounded-full px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#40B9F5]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingFlair}
+                      className="px-3 py-1.5 rounded-full bg-[#181C1F] hover:bg-[#22272B] text-[#63C6F7] text-xs font-bold"
+                    >
+                      {savingFlair ? "..." : "Save"}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+
+) : (
+<>
           <div className="bg-[#0E1113] rounded-2xl p-4 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
@@ -2050,7 +2299,8 @@ export default function DailyBanterApp() {
               Pseudonymous accounts, transparent Rep, zero speech policing. Authors can lock threads or archive spam without banning users.
             </p>
           </div>
-        </aside>
+        </>
+)}</aside>
       </div>
 
       {/* Modals */}
@@ -2385,6 +2635,7 @@ export default function DailyBanterApp() {
                 <button
                   onClick={() => {
                     setSelectedPostId(null);
+                setActiveProfile(null);
                     openUserProfile(selectedPost.author);
                   }}
                   className="hover:text-[#40B9F5] hover:underline text-neutral-200 font-medium"
@@ -2527,6 +2778,7 @@ export default function DailyBanterApp() {
                     onDeleteComment={handleDeleteComment}
                     onOpenUser={(u) => {
                       setSelectedPostId(null);
+                setActiveProfile(null);
                       openUserProfile(u);
                     }}
                   />
