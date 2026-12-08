@@ -1,0 +1,133 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getSessionUser } from "@/lib/auth";
+
+function normalizeSafeUrl(raw: unknown): string | null {
+  const val = String(raw || "").trim();
+  if (!val) return null;
+  try {
+    const parsed = new URL(val);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function PATCH(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json({ error: "Log in to edit a post." }, { status: 401 });
+    }
+
+    const { id } = await context.params;
+    const existing = await prisma.post.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: "Post not found." }, { status: 404 });
+    }
+    if (existing.authorId !== user.id) {
+      return NextResponse.json({ error: "You can only edit your own posts." }, { status: 403 });
+    }
+
+    const { title, body, url, imageUrl, imageUrls, removeImage, tags, flair } =
+      await req.json();
+    const cleanTitle = title !== undefined ? String(title).trim() : existing.title;
+    if (!cleanTitle) {
+      return NextResponse.json({ error: "Title cannot be empty." }, { status: 400 });
+    }
+
+    let nextUrl = existing.url;
+    if (url !== undefined) {
+      const trimmed = String(url).trim();
+      if (!trimmed) {
+        nextUrl = null;
+      } else {
+        const safe = normalizeSafeUrl(trimmed);
+        if (!safe) {
+          return NextResponse.json(
+            { error: "External link must start with http:// or https://." },
+            { status: 400 }
+          );
+        }
+        nextUrl = safe;
+      }
+    }
+
+    let nextImageUrl = existing.imageUrl;
+    let nextImageUrls = existing.imageUrls;
+
+    if (removeImage) {
+      nextImageUrl = null;
+      nextImageUrls = null;
+    } else if (Array.isArray(imageUrls)) {
+      const cleanList = imageUrls.map((u) => String(u).trim()).filter(Boolean);
+      nextImageUrls = cleanList.length > 0 ? JSON.stringify(cleanList) : null;
+      nextImageUrl = cleanList[0] || null;
+    } else if (imageUrl !== undefined) {
+      const trimmedImg = String(imageUrl).trim() || null;
+      nextImageUrl = trimmedImg;
+      nextImageUrls = trimmedImg ? JSON.stringify([trimmedImg]) : null;
+    }
+
+    const nextFlair =
+      flair !== undefined ? String(flair || "").trim().slice(0, 28) || null : existing.flair;
+
+    const parsedTags = Array.isArray(tags)
+      ? tags.map((t) => String(t).trim().toLowerCase().replace(/^#/, "")).filter(Boolean)
+      : typeof tags === "string"
+      ? tags.split(",").map((t) => t.trim().toLowerCase().replace(/^#/, "")).filter(Boolean)
+      : existing.tags.split(",").filter(Boolean);
+
+    const updated = await prisma.post.update({
+      where: { id },
+      data: {
+        title: cleanTitle,
+        body: body !== undefined ? String(body).trim() : existing.body,
+        url: nextUrl,
+        imageUrl: nextImageUrl,
+        imageUrls: nextImageUrls,
+        flair: nextFlair,
+        tags: parsedTags.length > 0 ? parsedTags.join(",") : "general",
+        editedAt: new Date(),
+      },
+    });
+
+    return NextResponse.json({ ok: true, postId: updated.id });
+  } catch (err) {
+    console.error("PATCH /api/posts/[id] error:", err);
+    return NextResponse.json({ error: "Failed to update post." }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json({ error: "Log in to delete a post." }, { status: 401 });
+    }
+
+    const { id } = await context.params;
+    const existing = await prisma.post.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: "Post not found." }, { status: 404 });
+    }
+    if (existing.authorId !== user.id) {
+      return NextResponse.json({ error: "You can only delete your own posts." }, { status: 403 });
+    }
+
+    await prisma.post.delete({ where: { id } });
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("DELETE /api/posts/[id] error:", err);
+    return NextResponse.json({ error: "Failed to delete post." }, { status: 500 });
+  }
+}

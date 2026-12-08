@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(cuid())
+  username     String        @unique
+  flair        String?
+  passwordHash String
+  createdAt    DateTime      @default(now())
+  posts        Post[]
+  comments     Comment[]
+  postVotes    PostVote[]
+  commentVotes CommentVote[]
+  notifications Notification[] @relation("NotificationRecipient")
+  followers     UserFollow[]   @relation("FollowTarget")
+  following     UserFollow[]   @relation("FollowActor")
+  pollVotes     PollVote[]
+  savedPosts   SavedPost[]
+}
+
+model Board {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String
+  createdAt   DateTime @default(now())
+  posts       Post[]
+}
+
+model Post {
+  id        String     @id @default(cuid())
+  title     String
+  body      String     @default("")
+  url       String?
+  imageUrl  String?
+  imageUrls     String?
+  locked        Boolean  @default(false)
+  isSpam        Boolean  @default(false)
+  tags      String     @default("general")
+  flair         String?
+  crosspostOfId String?
+  createdAt DateTime   @default(now())
+  editedAt  DateTime?
+  boardId   String
+  board     Board      @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments  Comment[]
+  votes     PostVote[]
+  pollOptions   PollOption[]
+  savedBy   SavedPost[]
+}
+
+model Comment {
+  id        String        @id @default(cuid())
+  body      String
+  createdAt DateTime      @default(now())
+  editedAt  DateTime?
+  postId    String
+  post      Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[]     @relation("CommentReplies")
+  votes     CommentVote[]
+}
+
+model PostVote {
+  id     String @id @default(cuid())
+  value  Int
+  postId String
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+}
+
+model CommentVote {
+  id        String  @id @default(cuid())
+  value     Int
+  commentId String
+  comment   Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+}
+model SavedPost {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+}
+model PollOption {
+  id     String     @id @default(cuid())
+  text   String
+  postId String
+  post   Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  votes  PollVote[]
+}
+
+model PollVote {
+  id       String     @id @default(cuid())
+  optionId String
+  option   PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([optionId, userId])
+}
+model Notification {
+  id          String   @id @default(cuid())
+  type        String
+  message     String
+  postId      String?
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  recipientId String
+  recipient   User     @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actorId     String?
+}
+
+model UserFollow {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  followerId  String
+  follower    User     @relation("FollowActor", fields: [followerId], references: [id], onDelete: Cascade)
+  followingId String
+  following   User     @relation("FollowTarget", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+}
