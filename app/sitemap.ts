@@ -1,8 +1,6 @@
 ﻿import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 
-export const dynamic = "force-dynamic";
-
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = "https://dailybanter.site";
 
@@ -41,7 +39,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }));
 
     return [...staticRoutes, ...boardRoutes, ...postRoutes];
-  } catch {
+  } catch (err) {
+    console.error("sitemap generation fallback:", err);
     return staticRoutes;
   }
 }
