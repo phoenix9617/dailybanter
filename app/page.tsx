@@ -705,6 +705,27 @@ export default function DailyBanterApp() {
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [confirmDeletePostId, setConfirmDeletePostId] = useState<string | null>(null);
+  const [deepLinkApplied, setDeepLinkApplied] = useState(false);
+
+  useEffect(() => {
+    if (deepLinkApplied || loading || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const boardParam = params.get("board");
+    const postParam = params.get("post");
+
+    if (boardParam && boards.some((b) => b.slug === boardParam)) {
+      setActiveBoard(boardParam);
+      setFeedMode("default");
+      setActiveProfile(null);
+    }
+
+    if (postParam && posts.some((p) => p.id === postParam)) {
+      setActiveProfile(null);
+      setSelectedPostId(postParam);
+    }
+
+    setDeepLinkApplied(true);
+  }, [deepLinkApplied, loading, boards, posts]);
 
   const [activeProfile, setActiveProfile] = useState<UserProfile | null>(null);
   const [profileTab, setProfileTab] = useState<"overview" | "posts" | "comments" | "saved">("overview");
