@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "DailyBanter — Community Boards, Polls & Threads",
+    default: "DailyBanter - Community Boards, Polls & Threads",
     template: "%s | DailyBanter",
   },
   description:
@@ -27,13 +27,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <head>
-        <script
-          async
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1976676482756822"
-          crossOrigin="anonymous"
-        />
-      </head>
       <body className="min-h-full flex flex-col bg-[#060809] text-neutral-100">
         {children}
       </body>
