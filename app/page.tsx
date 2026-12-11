@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
@@ -41,6 +41,7 @@ import {
   Compass,
   Home,
 } from "lucide-react";
+import { CATEGORY_TAGS, inferCategoryTag } from "@/lib/categories";
 
 type VoteDirection = 1 | -1 | 0;
 type SortOption = "hot" | "new" | "top" | "controversial";
@@ -503,7 +504,7 @@ function CommentItem({
             {comment.authorFlair}
           </span>
         )}
-        <span>•</span>
+        <span>â€¢</span>
         <span>{timeAgo(comment.createdAt)}</span>
         {comment.editedAt && <span className="text-neutral-500 italic">(edited)</span>}
         {collapsed && (
@@ -748,6 +749,8 @@ export default function DailyBanterApp() {
   const [newPostBody, setNewPostBody] = useState("");
   const [newPostUrl, setNewPostUrl] = useState("");
   const [newPostFlair, setNewPostFlair] = useState("");
+  const [activeCategory, setActiveCategory] = useState<string>("all");
+  const [newPostCategory, setNewPostCategory] = useState<string>("news");
   const [newPostTags, setNewPostTags] = useState("");
   const [pollOptionsInput, setPollOptionsInput] = useState<string[]>(["", ""]);
   const [newPostImages, setNewPostImages] = useState<File[]>([]);
@@ -1229,7 +1232,8 @@ export default function DailyBanterApp() {
           flair: newPostFlair.trim() || undefined,
           imageUrl: uploadedUrls[0] || undefined,
           imageUrls: uploadedUrls.length > 0 ? uploadedUrls : undefined,
-          tags: parsedTags.length > 0 ? parsedTags : ["general"],
+          category: newPostCategory,
+          tags: [newPostCategory, ...parsedTags.filter((t) => t !== newPostCategory)],
           pollOptions: cleanPollOptions.length >= 2 ? cleanPollOptions : undefined,
           crosspostOfId: crosspostSource ? crosspostSource.id : undefined,
         }),
@@ -1240,6 +1244,7 @@ export default function DailyBanterApp() {
         setNewPostBody("");
         setNewPostUrl("");
         setNewPostFlair("");
+        setNewPostCategory("news");
         setNewPostTags("");
         setPollOptionsInput(["", ""]);
         setNewPostImages([]);
@@ -1309,6 +1314,7 @@ export default function DailyBanterApp() {
         if (feedMode === "saved" && !post.isSaved) return false;
         if (feedMode === "following" && !followingList.includes(post.author)) return false;
         if (activeBoard !== "all" && post.board !== activeBoard) return false;
+        if (activeCategory !== "all" && inferCategoryTag({ tags: post.tags, boardSlug: post.board, title: post.title, body: post.body }) !== activeCategory) return false;
         if (post.tags.some((t) => mutedTags.includes(t))) return false;
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
@@ -1330,7 +1336,7 @@ export default function DailyBanterApp() {
           );
         return calculateHotScore(b) - calculateHotScore(a);
       });
-  }, [posts, feedMode, followingList, activeBoard, mutedTags, searchQuery, sortBy]);
+  }, [posts, feedMode, followingList, activeBoard, activeCategory, mutedTags, searchQuery, sortBy]);
 
   const selectedPost = useMemo(() => {
     const found = posts.find((p) => p.id === selectedPostId) || null;
@@ -1808,7 +1814,7 @@ export default function DailyBanterApp() {
                     className="hover:text-white"
                     title="Clear board filter"
                   >
-                    ×
+                    Ã—
                   </button>
                 </span>
               )}
@@ -1906,9 +1912,9 @@ export default function DailyBanterApp() {
                         >
                           b/{post.board}
                         </button>
-                        <span>•</span>
+                        <span>â€¢</span>
                         <span>{timeAgo(post.createdAt)}</span>
-                        <span>•</span>
+                        <span>â€¢</span>
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -2287,14 +2293,14 @@ export default function DailyBanterApp() {
                       <div className="min-w-0">
                         <div className="text-[11px] text-neutral-400 flex items-center gap-1">
                           <span className="font-semibold text-neutral-300">b/{rp.board}</span>
-                          <span>•</span>
+                          <span>â€¢</span>
                           <span>{timeAgo(rp.createdAt)}</span>
                         </div>
                         <div className="text-xs font-semibold text-neutral-200 group-hover:text-[#63C6F7] line-clamp-2 mt-0.5">
                           {rp.title}
                         </div>
                         <div className="text-[11px] text-neutral-500 mt-0.5">
-                          {rep} upvotes • {cCount} comments
+                          {rep} upvotes â€¢ {cCount} comments
                         </div>
                       </div>
                       {rp.images[0] && (
@@ -2458,7 +2464,7 @@ export default function DailyBanterApp() {
                         }
                         className="text-red-400 hover:text-red-300"
                       >
-                        ×
+                        Ã—
                       </button>
                     </span>
                   ))}
@@ -2507,7 +2513,24 @@ export default function DailyBanterApp() {
 
             <div>
               <label className="block text-xs font-semibold text-neutral-400 mb-1">
-                Tags (comma-separated)
+                Category *
+              </label>
+              <select
+                value={newPostCategory}
+                onChange={(e) => setNewPostCategory(e.target.value)}
+                className="w-full bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#40B9F5]"
+              >
+                {CATEGORY_TAGS.map((cat) => (
+                  <option key={cat.slug} value={cat.slug}>
+                    {cat.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-neutral-400 mb-1">
+                Extra Tags (comma-separated)
               </label>
               <input
                 type="text"
@@ -2652,7 +2675,7 @@ export default function DailyBanterApp() {
             <div className="flex items-center justify-between border-b border-[#22272B] pb-3 mb-4">
               <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-400">
                 <span className="font-bold text-[#63C6F7]">b/{selectedPost.board}</span>
-                <span>•</span>
+                <span>â€¢</span>
                 <button
                   onClick={() => {
                     setSelectedPostId(null);
@@ -2663,7 +2686,7 @@ export default function DailyBanterApp() {
                 >
                   u/{selectedPost.author}
                 </button>
-                <span>•</span>
+                <span>â€¢</span>
                 <span>{timeAgo(selectedPost.createdAt)}</span>
                 {selectedPost.locked && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px] font-semibold">
@@ -2984,7 +3007,24 @@ export default function DailyBanterApp() {
 
             <div>
               <label className="block text-xs font-semibold text-neutral-400 mb-1">
-                Tags (comma-separated)
+                Category *
+              </label>
+              <select
+                value={newPostCategory}
+                onChange={(e) => setNewPostCategory(e.target.value)}
+                className="w-full bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#40B9F5]"
+              >
+                {CATEGORY_TAGS.map((cat) => (
+                  <option key={cat.slug} value={cat.slug}>
+                    {cat.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-neutral-400 mb-1">
+                Extra Tags (comma-separated)
               </label>
               <input
                 type="text"
@@ -3096,3 +3136,4 @@ export default function DailyBanterApp() {
     </div>
   );
 }
+
