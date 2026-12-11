@@ -1,8 +1,6 @@
 ﻿import { NextResponse } from "next/server";
 import { syncSportsDb } from "@/lib/sportsdb";
 
-export const dynamic = "force-dynamic";
-
 function isAuthorized(req: Request): boolean {
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret) return false;
