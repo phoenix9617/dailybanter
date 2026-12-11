@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "import:sports": "node --env-file=.env scripts/import-sportsdb.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
