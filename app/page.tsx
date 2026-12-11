@@ -72,6 +72,15 @@ interface PollView {
   options: PollOptionView[];
 }
 
+function formatLinkLabel(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.replace(/^www\./i, "");
+    return host || rawUrl;
+  } catch {
+    return rawUrl;
+  }
+}
 interface CrosspostSource {
   id: string;
   title: string;
