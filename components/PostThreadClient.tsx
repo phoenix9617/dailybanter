@@ -47,6 +47,11 @@ export interface ThreadCommentNode {
   replies: ThreadCommentNode[];
 }
 
+export interface SidebarBoardItem {
+  slug: string;
+  name: string;
+}
+
 export interface ThreadPostData {
   id: string;
   boardSlug: string;
@@ -366,9 +371,11 @@ function findCommentVote(nodes: ThreadCommentNode[], commentId: string): VoteDir
 
 export default function PostThreadClient({
   initialPost,
+  boards = [],
   currentUsername,
 }: {
   initialPost: ThreadPostData;
+  boards?: SidebarBoardItem[];
   currentUsername: string | null;
 }) {
   const router = useRouter();
@@ -822,19 +829,39 @@ export default function PostThreadClient({
               </Link>
             </nav>
 
-            <div className="border-t border-[#1C2126] pt-3 space-y-1.5">
-              <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                Community
+            <div className="border-t border-[#1C2126] pt-3 space-y-1">
+              <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                Communities
               </p>
-              <Link
-                href={`/?board=${encodeURIComponent(post.boardSlug)}`}
-                className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#14181B] border border-[#22272B] text-xs font-semibold text-white"
-              >
-                <span className="w-5 h-5 rounded-full bg-[#40B9F5]/20 text-[#63C6F7] flex items-center justify-center text-[11px] font-bold">
-                  {boardInitial}
-                </span>
-                <span className="truncate">r/{post.boardSlug}</span>
-              </Link>
+              {(boards.length > 0
+                ? boards
+                : [{ slug: post.boardSlug, name: post.boardName }]
+              ).map((b) => {
+                const isCurrent = b.slug.toLowerCase() === post.boardSlug.toLowerCase();
+                const letter = (b.slug[0] || "r").toUpperCase();
+                return (
+                  <Link
+                    key={b.slug}
+                    href={`/?board=${encodeURIComponent(b.slug)}`}
+                    className={`flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs transition-colors ${
+                      isCurrent
+                        ? "bg-[#181E24] border border-[#2A333C] text-white font-semibold"
+                        : "hover:bg-[#161A1D] text-neutral-300 font-medium"
+                    }`}
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                        isCurrent
+                          ? "bg-[#40B9F5]/20 text-[#63C6F7]"
+                          : "bg-[#22272C] text-neutral-300"
+                      }`}
+                    >
+                      {letter}
+                    </span>
+                    <span className="truncate">r/{b.slug}</span>
+                  </Link>
+                );
+              })}
             </div>
           </aside>
         )}
