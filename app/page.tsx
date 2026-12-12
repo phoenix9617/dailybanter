@@ -837,10 +837,23 @@ export default function DailyBanterApp() {
     } catch {}
   }, [recentPostIds]);
 
-  const openPostThread = useCallback((postId: string) => {
-    setSelectedPostId(postId);
-    setRecentPostIds((prev) => [postId, ...prev.filter((id) => id !== postId)].slice(0, 8));
-  }, []);
+  const openPostThread = useCallback(
+    (postId: string, e?: React.MouseEvent) => {
+      if (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+      }
+      setRecentPostIds((prev) => [postId, ...prev.filter((id) => id !== postId)].slice(0, 8));
+      const target = posts.find((item) => item.id === postId);
+      if (target) {
+        if (typeof window !== "undefined") {
+          sessionStorage.setItem("dailybanter_feed_scroll", String(window.scrollY));
+        }
+        router.push(getPostPath({ id: target.id, boardSlug: target.board, title: target.title }));
+      }
+    },
+    [posts, router]
+  );
 
   const handleModeratePost = async (
     postId: string,
