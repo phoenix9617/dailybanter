@@ -1,6 +1,7 @@
 ﻿import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createDedupeIndex } from "@/lib/dedupe";
+import { fetchHackerNewsItems } from "@/lib/hackernews";
 import {
   BOARD_PROMPTS,
   BOARD_RSS_FEEDS,
@@ -16,6 +17,15 @@ function isAuthorized(req: Request): boolean {
   const url = new URL(req.url);
   return url.searchParams.get("secret") === secret;
 }
+
+const HN_BOARD_FEEDS: Record<string, "topstories" | "newstories" | "beststories"> = {
+  tech: "topstories",
+  technology: "beststories",
+  startups: "topstories",
+  webdev: "topstories",
+  opensource: "beststories",
+  saas: "topstories",
+};
 
 async function runBoardsCron(req: Request) {
   if (!isAuthorized(req)) {
@@ -46,7 +56,7 @@ async function runBoardsCron(req: Request) {
 
     const targetBoards = boards
       .sort((a, b) => a._count.posts - b._count.posts)
-      .slice(0, 12);
+      .slice(0, 6);
 
     const dedupe = await createDedupeIndex(800);
 
@@ -58,8 +68,11 @@ async function runBoardsCron(req: Request) {
       const slug = board.slug.toLowerCase();
       let candidates: FeedSeedItem[] = [];
 
+      const hnFeed = HN_BOARD_FEEDS[slug];
       const feeds = BOARD_RSS_FEEDS[slug];
-      if (feeds && feeds.length > 0) {
+      if (hnFeed && Math.random() < 0.5) {
+        candidates = await fetchHackerNewsItems({ feed: hnFeed, limit: 6, tag: slug, timeoutMs: 3500 });
+      } else if (feeds && feeds.length > 0) {
         const chosenFeed = feeds[Math.floor(Math.random() * feeds.length)];
         candidates = await fetchRssFeedItems(chosenFeed, slug);
       } else {
@@ -132,3 +145,4 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   return runBoardsCron(req);
 }
+
