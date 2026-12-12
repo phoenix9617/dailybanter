@@ -27,6 +27,8 @@ import {
   Calendar,
   Globe,
   PanelLeft,
+  X,
+  ShieldCheck,
 } from "lucide-react";
 
 type VoteDirection = 1 | -1 | 0;
@@ -226,7 +228,7 @@ function RichMarkdownBody({ content, className = "" }: { content: string; classN
   }, [content]);
 
   return (
-    <div className={`space-y-3.5 text-[14px] leading-relaxed text-[#D7DCE0] ${className}`}>
+    <div className={`space-y-3 text-[14px] leading-relaxed text-[#D7DCE0] ${className}`}>
       {blocks.map((block, i) => {
         if (block.type === "h") {
           const cls =
@@ -243,7 +245,7 @@ function RichMarkdownBody({ content, className = "" }: { content: string; classN
         }
         if (block.type === "ul") {
           return (
-            <ul key={i} className="list-disc pl-6 space-y-2 marker:text-neutral-400">
+            <ul key={i} className="list-disc pl-6 space-y-1.5 marker:text-neutral-400">
               {block.items.map((item, j) => (
                 <li key={j} className="pl-1">
                   {renderInlineMarkdown(item)}
@@ -254,7 +256,7 @@ function RichMarkdownBody({ content, className = "" }: { content: string; classN
         }
         if (block.type === "ol") {
           return (
-            <ol key={i} className="list-decimal pl-6 space-y-2 marker:text-neutral-400">
+            <ol key={i} className="list-decimal pl-6 space-y-1.5 marker:text-neutral-400">
               {block.items.map((item, j) => (
                 <li key={j} className="pl-1">
                   {renderInlineMarkdown(item)}
@@ -382,6 +384,8 @@ export default function PostThreadClient({
   const [copied, setCopied] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(false);
+  const [scopeToBoard, setScopeToBoard] = useState(true);
+  const [ruleOpen, setRuleOpen] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [imgIndex, setImgIndex] = useState(0);
@@ -405,9 +409,10 @@ export default function PostThreadClient({
     e.preventDefault();
     const q = searchQuery.trim();
     const params = new URLSearchParams();
-    params.set("board", post.boardSlug);
+    if (scopeToBoard) params.set("board", post.boardSlug);
     if (q) params.set("q", q);
-    router.push(`/?${params.toString()}`);
+    const queryStr = params.toString();
+    router.push(queryStr ? `/?${queryStr}` : "/");
   }
 
   async function handlePostVote(dir: 1 | -1) {
@@ -571,9 +576,9 @@ export default function PostThreadClient({
     return (
       <div
         key={node.id}
-        className={`${depth > 0 ? "ml-3 sm:ml-5 pl-3 border-l border-[#22272B]" : ""} py-3`}
+        className={`${depth > 0 ? "ml-3 sm:ml-5 pl-3 border-l border-[#22272B]" : ""} py-2.5`}
       >
-        <div className="flex items-center gap-2 text-xs text-neutral-400">
+        <div className="flex items-center gap-1.5 text-xs text-neutral-400">
           <button
             type="button"
             onClick={() =>
@@ -594,7 +599,7 @@ export default function PostThreadClient({
               {node.authorFlair}
             </span>
           )}
-          <span>•</span>
+          <span aria-hidden="true">&middot;</span>
           <span>{formatTimeAgo(node.createdAt)}</span>
           {isCollapsed && (
             <span className="text-[11px] text-neutral-500 italic">
@@ -605,7 +610,7 @@ export default function PostThreadClient({
 
         {!isCollapsed && (
           <>
-            <div className="mt-1.5">
+            <div className="mt-1">
               <RichMarkdownBody content={node.body} />
             </div>
 
@@ -656,7 +661,7 @@ export default function PostThreadClient({
             {replyTargetId === node.id && !post.locked && (
               <form
                 onSubmit={(e) => handleReplySubmit(e, node.id)}
-                className="mt-2.5 space-y-2"
+                className="mt-2 space-y-2"
               >
                 <textarea
                   rows={2}
@@ -707,7 +712,7 @@ export default function PostThreadClient({
     <div className="min-h-screen bg-[#0B0D0E] text-neutral-100 flex flex-col">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 h-14 bg-[#0E1113]/95 backdrop-blur border-b border-[#22272B] px-3 sm:px-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setNavCollapsed((v) => !v)}
@@ -724,15 +729,29 @@ export default function PostThreadClient({
           </Link>
         </div>
 
-        <form onSubmit={handleSearchSubmit} className="flex-1 max-w-xl">
-          <div className="relative flex items-center">
-            <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 pointer-events-none" />
+        {/* Search Pill with Community Scope Chip */}
+        <form onSubmit={handleSearchSubmit} className="flex-1 max-w-2xl">
+          <div className="flex items-center bg-[#181C1F] hover:bg-[#1E2328] focus-within:bg-[#14181B] border border-[#262C32] focus-within:border-[#40B9F5] rounded-full pl-3 pr-3 py-1 gap-2 transition-colors">
+            <Search className="w-4 h-4 text-neutral-400 shrink-0 pointer-events-none" />
+            {scopeToBoard && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#242A30] text-[11px] font-semibold text-neutral-100 shrink-0">
+                <span>r/{post.boardSlug}</span>
+                <button
+                  type="button"
+                  onClick={() => setScopeToBoard(false)}
+                  className="text-neutral-400 hover:text-white"
+                  aria-label={`Search all communities instead of r/${post.boardSlug}`}
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={`Search in r/${post.boardSlug}`}
-              className="w-full bg-[#181C1F] hover:bg-[#1E2328] focus:bg-[#14181B] border border-[#262C32] focus:border-[#40B9F5] rounded-full pl-9 pr-4 py-1.5 text-sm text-neutral-100 placeholder:text-neutral-400 focus:outline-none transition-colors"
+              placeholder={scopeToBoard ? `Search in r/${post.boardSlug}` : "Search DailyBanter"}
+              className="w-full bg-transparent text-sm text-neutral-100 placeholder:text-neutral-400 focus:outline-none py-0.5"
             />
           </div>
         </form>
@@ -740,15 +759,22 @@ export default function PostThreadClient({
         <div className="flex items-center gap-2 shrink-0">
           <Link
             href="/?compose=1"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-[#181C1F] text-xs font-semibold text-neutral-200"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#181C1F] hover:bg-[#22272B] border border-[#262C32] text-xs font-semibold text-neutral-100"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 text-[#40B9F5]" />
             <span className="hidden md:inline">Create</span>
           </Link>
-          {currentUsername && (
-            <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-[#181C1F] border border-[#22272B] text-xs text-neutral-300">
+          {currentUsername ? (
+            <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-[#181C1F] border border-[#22272B] text-xs text-neutral-200">
               u/{currentUsername}
             </span>
+          ) : (
+            <Link
+              href="/"
+              className="hidden sm:inline-flex items-center px-3 py-1.5 rounded-full bg-[#40B9F5] hover:bg-[#27A6E6] text-black text-xs font-bold"
+            >
+              Log In
+            </Link>
           )}
         </div>
       </header>
@@ -757,8 +783,8 @@ export default function PostThreadClient({
       <div className="flex-1 max-w-[1440px] w-full mx-auto flex">
         {/* Left Navigation Rail */}
         {!navCollapsed && (
-          <aside className="hidden lg:flex w-60 shrink-0 flex-col border-r border-[#1C2126] px-3 py-4 gap-5 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto">
-            <nav className="space-y-1 text-sm">
+          <aside className="hidden lg:flex w-56 shrink-0 flex-col border-r border-[#1C2126] px-2.5 py-3.5 gap-4 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto">
+            <nav className="space-y-0.5 text-sm">
               <Link
                 href="/"
                 className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-[#161A1D] text-neutral-200 font-medium"
@@ -787,11 +813,18 @@ export default function PostThreadClient({
                 <Compass className="w-4 h-4 text-neutral-400" />
                 Explore
               </Link>
+              <Link
+                href="/?compose=1"
+                className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-[#161A1D] text-neutral-200 font-medium"
+              >
+                <Plus className="w-4 h-4 text-neutral-400" />
+                Create post
+              </Link>
             </nav>
 
-            <div className="border-t border-[#1C2126] pt-4 space-y-2">
+            <div className="border-t border-[#1C2126] pt-3 space-y-1.5">
               <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-                Current Community
+                Community
               </p>
               <Link
                 href={`/?board=${encodeURIComponent(post.boardSlug)}`}
@@ -807,7 +840,7 @@ export default function PostThreadClient({
         )}
 
         {/* Center Thread + Right Community Card */}
-        <main className="flex-1 px-3 sm:px-6 py-5 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-6 max-w-6xl mx-auto">
+        <main className="flex-1 px-3 sm:px-6 py-4 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-6 max-w-6xl mx-auto">
           <div className="space-y-4 min-w-0">
             {errorMsg && (
               <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/40 text-xs text-red-200">
@@ -815,10 +848,10 @@ export default function PostThreadClient({
               </div>
             )}
 
-            <article className="bg-[#0E1113] border border-[#1E2328] rounded-2xl p-4 sm:p-6 space-y-4">
-              {/* Back circle + Community & Author header */}
+            <article className="bg-[#0E1113] border border-[#1E2328] rounded-2xl p-4 sm:p-5 space-y-3">
+              {/* Compact Back Circle + Avatar + Board + Time + Author + Menu Row */}
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
                   <button
                     type="button"
                     onClick={handleBackToFeed}
@@ -830,17 +863,19 @@ export default function PostThreadClient({
                   <div className="w-7 h-7 rounded-full bg-[#242B32] text-[#63C6F7] flex items-center justify-center text-xs font-bold shrink-0">
                     {boardInitial}
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-neutral-400 min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-neutral-400 min-w-0">
                     <Link
                       href={`/?board=${encodeURIComponent(post.boardSlug)}`}
                       className="font-bold text-neutral-100 hover:underline"
                     >
                       r/{post.boardSlug}
                     </Link>
-                    <span>•</span>
+                    <span aria-hidden="true">&middot;</span>
                     <time dateTime={new Date(post.createdAt).toISOString()}>
                       {formatTimeAgo(post.createdAt)}
                     </time>
+                    <span aria-hidden="true">&middot;</span>
+                    <span className="text-neutral-300 truncate">u/{post.author}</span>
                     {post.locked && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px] font-semibold">
                         <Lock className="w-3 h-3" /> Locked
@@ -878,11 +913,7 @@ export default function PostThreadClient({
                 </div>
               </div>
 
-              <div className="text-xs text-neutral-400 pl-10 -mt-2">
-                u/{post.author}
-              </div>
-
-              <h1 className="text-xl sm:text-2xl font-bold text-white leading-snug">
+              <h1 className="text-lg sm:text-xl font-bold text-white leading-snug">
                 {post.title}
               </h1>
 
@@ -892,7 +923,7 @@ export default function PostThreadClient({
                     src={activeImg}
                     alt={post.title}
                     loading={imgIndex === 0 ? "eager" : "lazy"}
-                    className="w-full max-h-[520px] object-contain"
+                    className="w-full max-h-[500px] object-contain"
                   />
                   {post.images.length > 1 && (
                     <>
@@ -927,7 +958,7 @@ export default function PostThreadClient({
                   href={post.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sm text-[#40B9F5] hover:underline break-all"
+                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-[#40B9F5] hover:underline break-all"
                 >
                   <ExternalLink className="w-4 h-4 shrink-0" />
                   {post.url}
@@ -936,7 +967,7 @@ export default function PostThreadClient({
 
               {post.body && <RichMarkdownBody content={post.body} />}
 
-              <div className="pt-2 flex flex-wrap items-center gap-2.5 text-xs">
+              <div className="pt-1.5 flex flex-wrap items-center gap-2 text-xs">
                 <div className="inline-flex items-center gap-1.5 bg-[#181C1F] border border-[#242A30] rounded-full px-2.5 py-1">
                   <button
                     type="button"
@@ -982,7 +1013,7 @@ export default function PostThreadClient({
             </article>
 
             {/* Comments Section */}
-            <section className="bg-[#0E1113] border border-[#1E2328] rounded-2xl p-4 sm:p-6 space-y-4">
+            <section className="bg-[#0E1113] border border-[#1E2328] rounded-2xl p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-white">
                   Comments ({totalCommentCount})
@@ -1066,51 +1097,92 @@ export default function PostThreadClient({
           </div>
 
           {/* Right Community Card */}
-          <aside className="space-y-4">
-            <div className="bg-[#121518] border border-[#1E2328] rounded-2xl p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <Link
-                  href={`/?board=${encodeURIComponent(post.boardSlug)}`}
-                  className="text-base font-bold text-white hover:underline truncate"
-                >
-                  r/{post.boardSlug}
-                </Link>
-                <Link
-                  href={`/?board=${encodeURIComponent(post.boardSlug)}`}
-                  className="px-3.5 py-1 rounded-full bg-[#40B9F5] hover:bg-[#27A6E6] text-black text-xs font-bold shrink-0"
-                >
-                  Open Board
-                </Link>
-              </div>
-
-              <p className="text-xs font-semibold text-neutral-200">{post.boardName}</p>
-              {post.boardDescription && (
-                <p className="text-xs text-neutral-400 leading-relaxed">
-                  {post.boardDescription}
-                </p>
-              )}
-
-              <div className="pt-1 space-y-1.5 text-xs text-neutral-400 border-t border-[#1E2328]">
-                <div className="flex items-center gap-2 pt-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-neutral-500" />
-                  <span>Created {formatCreatedDate(post.boardCreatedAt)}</span>
+          <aside className="space-y-3.5">
+            <div className="bg-[#121518] border border-[#1E2328] rounded-2xl overflow-hidden">
+              <div className="h-12 bg-gradient-to-r from-[#172631] via-[#131C24] to-[#19222B] border-b border-[#1E2328]" />
+              <div className="p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2 -mt-7">
+                  <div className="flex items-end gap-2 min-w-0">
+                    <div className="w-11 h-11 rounded-full bg-[#1A2229] border-2 border-[#121518] text-[#63C6F7] flex items-center justify-center text-base font-extrabold shrink-0">
+                      {boardInitial}
+                    </div>
+                    <Link
+                      href={`/?board=${encodeURIComponent(post.boardSlug)}`}
+                      className="text-base font-bold text-white hover:underline truncate pb-0.5"
+                    >
+                      r/{post.boardSlug}
+                    </Link>
+                  </div>
+                  <Link
+                    href={`/?board=${encodeURIComponent(post.boardSlug)}`}
+                    className="px-3.5 py-1 rounded-full bg-[#40B9F5] hover:bg-[#27A6E6] text-black text-xs font-bold shrink-0 mt-6"
+                  >
+                    Open Board
+                  </Link>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Globe className="w-3.5 h-3.5 text-neutral-500" />
-                  <span>Public</span>
-                </div>
-              </div>
 
-              <div className="pt-2 border-t border-[#1E2328] flex items-center justify-between text-xs">
                 <div>
-                  <div className="font-bold text-white">{post.boardPostCount}</div>
-                  <div className="text-neutral-500">Total posts</div>
+                  <p className="text-xs font-bold text-neutral-100">{post.boardName}</p>
+                  {post.boardDescription && (
+                    <p className="mt-1 text-xs text-neutral-400 leading-relaxed">
+                      {post.boardDescription}
+                    </p>
+                  )}
                 </div>
-                <div className="text-right">
-                  <div className="font-bold text-white">{totalCommentCount}</div>
-                  <div className="text-neutral-500">Thread replies</div>
+
+                <div className="pt-2 space-y-1.5 text-xs text-neutral-400 border-t border-[#1E2328]">
+                  <div className="flex items-center gap-2">
+                    <Calendar className="w-3.5 h-3.5 text-neutral-500" />
+                    <span>Created {formatCreatedDate(post.boardCreatedAt)}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-3.5 h-3.5 text-neutral-500" />
+                    <span>Public</span>
+                  </div>
+                </div>
+
+                <div className="pt-2.5 border-t border-[#1E2328] grid grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <div className="font-bold text-white">{post.boardPostCount}</div>
+                    <div className="text-neutral-500">Total posts</div>
+                  </div>
+                  <div>
+                    <div className="font-bold text-white">{totalCommentCount}</div>
+                    <div className="text-neutral-500">Thread replies</div>
+                  </div>
                 </div>
               </div>
+            </div>
+
+            <div className="bg-[#121518] border border-[#1E2328] rounded-2xl p-4 space-y-2.5">
+              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#63C6F7]" />
+                  r/{post.boardSlug} Guidelines
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setRuleOpen((o) => !o)}
+                  className="text-neutral-400 hover:text-white"
+                  aria-label="Toggle community guidelines"
+                >
+                  {ruleOpen ? (
+                    <ChevronDown className="w-4 h-4" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+              {ruleOpen && (
+                <div className="space-y-2 text-xs text-neutral-300">
+                  <div className="p-2.5 rounded-xl bg-[#0E1113] border border-[#1C2126]">
+                    <div className="font-semibold text-white">1. Keep discussions on-topic &amp; civil</div>
+                    <p className="mt-1 text-neutral-400 leading-relaxed">
+                      Stay focused on r/{post.boardSlug}, avoid spam, and back up claims with context.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           </aside>
         </main>
