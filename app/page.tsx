@@ -1,6 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { getPostPath } from "@/lib/post-url";
 import {
   ArrowBigUp,
   ArrowBigDown,
@@ -694,6 +697,7 @@ function CommentItem({
 }
 
 export default function DailyBanterApp() {
+  const router = useRouter();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [boards, setBoards] = useState<Board[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
@@ -1291,6 +1295,31 @@ export default function DailyBanterApp() {
     setIsCreateBoardOpen(false);
   };
 
+  const navigateToPostPage = useCallback(
+    (post: { id: string; board: string; title: string }, e?: React.MouseEvent) => {
+      if (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+      }
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem("dailybanter_feed_scroll", String(window.scrollY));
+      }
+      router.push(getPostPath({ id: post.id, boardSlug: post.board, title: post.title }));
+    },
+    [router]
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = sessionStorage.getItem("dailybanter_feed_scroll");
+    if (saved) {
+      const y = Number(saved);
+      if (!Number.isNaN(y) && y > 0) {
+        requestAnimationFrame(() => window.scrollTo(0, y));
+      }
+      sessionStorage.removeItem("dailybanter_feed_scroll");
+    }
+  }, []);
   const handleSharePost = (postId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     const shareUrl = `${window.location.origin}/?post=${encodeURIComponent(postId)}`;
@@ -1981,7 +2010,7 @@ export default function DailyBanterApp() {
                     )}
 
                     <div className="flex flex-wrap items-center gap-2 mb-1">
-                      <h2 className="text-lg font-bold text-white leading-snug">{post.title}</h2>
+                      <Link href={getPostPath({ id: post.id, boardSlug: post.board, title: post.title })} onClick={(e) => navigateToPostPage(post, e)} className="hover:text-[#63C6F7] transition-colors"><h2 className="text-lg font-bold text-white leading-snug">{post.title}</h2></Link>
                       {post.flair && (
                         <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-[#40B9F5]/15 text-[#63C6F7] font-semibold">
                           <Tag className="w-2.5 h-2.5" />

@@ -1,3 +1,68 @@
+export async function GET(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const session = await getSessionUser();
+
+    const post = await prisma.post.findUnique({
+      where: { id },
+      include: {
+        board: true,
+        author: { select: { id: true, username: true, flair: true } },
+        votes: true,
+        savedBy: session ? { where: { userId: session.id }, select: { id: true } } : false,
+        pollOptions: {
+          include: {
+            votes: { select: { userId: true } },
+          },
+        },
+        comments: {
+          orderBy: { createdAt: "asc" },
+          include: {
+            author: { select: { id: true, username: true, flair: true } },
+            votes: true,
+          },
+        },
+      },
+    });
+
+    if (!post) {
+      return NextResponse.json({ error: "Post not found." }, { status: 404 });
+    }
+
+    const upvotes = post.votes.filter((v) => v.value === 1).length;
+    const downvotes = post.votes.filter((v) => v.value === -1).length;
+    const userVote = session
+      ? post.votes.find((v) => v.userId === session.id)?.value ?? 0
+      : 0;
+
+    return NextResponse.json({
+      id: post.id,
+      board: post.board.slug,
+      boardName: post.board.name,
+      title: post.title,
+      body: post.body,
+      url: post.url || undefined,
+      imageUrl: post.imageUrl || undefined,
+      locked: post.locked,
+      isSpam: post.isSpam,
+      author: post.author.username,
+      authorFlair: post.author.flair || undefined,
+      createdAt: post.createdAt.getTime(),
+      editedAt: post.editedAt ? post.editedAt.getTime() : undefined,
+      upvotes,
+      downvotes,
+      userVote,
+      isSaved: Array.isArray(post.savedBy) ? post.savedBy.length > 0 : false,
+      commentCount: post.comments.length,
+    });
+  } catch (err) {
+    console.error("GET /api/posts/[id] error:", err);
+    return NextResponse.json({ error: "Failed to load post." }, { status: 500 });
+  }
+}
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
