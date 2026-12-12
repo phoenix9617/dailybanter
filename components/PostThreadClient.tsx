@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowBigUp,
@@ -16,6 +17,16 @@ import {
   ChevronRight,
   ChevronLeft,
   Reply,
+  Home,
+  Flame,
+  Newspaper,
+  Compass,
+  Plus,
+  MoreHorizontal,
+  Search,
+  Calendar,
+  Globe,
+  PanelLeft,
 } from "lucide-react";
 
 type VoteDirection = 1 | -1 | 0;
@@ -38,6 +49,9 @@ export interface ThreadPostData {
   id: string;
   boardSlug: string;
   boardName: string;
+  boardDescription: string;
+  boardCreatedAt: number;
+  boardPostCount: number;
   canonicalPath: string;
   title: string;
   body: string;
@@ -67,8 +81,201 @@ function formatTimeAgo(timestamp: number): string {
   return `${days}d ago`;
 }
 
+function formatCreatedDate(timestamp: number): string {
+  try {
+    return new Date(timestamp).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+  } catch {
+    return "";
+  }
+}
+
 function countComments(nodes: ThreadCommentNode[]): number {
   return nodes.reduce((sum, node) => sum + 1 + countComments(node.replies), 0);
+}
+
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+  const tokenRegex = /(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
+  const parts = text.split(tokenRegex).filter(Boolean);
+
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return (
+        <em key={idx} className="italic text-neutral-200">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="px-1.5 py-0.5 rounded bg-[#181C1F] text-[#63C6F7] font-mono text-[12px]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    const linkMatch = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (linkMatch) {
+      return (
+        <a
+          key={idx}
+          href={linkMatch[2]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[#40B9F5] hover:underline break-all"
+        >
+          {linkMatch[1]}
+        </a>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function RichMarkdownBody({ content, className = "" }: { content: string; className?: string }) {
+  const blocks = useMemo(() => {
+    const lines = content.replace(/\r\n/g, "\n").split("\n");
+    const out: Array<
+      | { type: "p"; lines: string[] }
+      | { type: "ul"; items: string[] }
+      | { type: "ol"; items: string[] }
+      | { type: "h"; level: number; text: string }
+    > = [];
+
+    let currentP: string[] = [];
+    let currentUl: string[] = [];
+    let currentOl: string[] = [];
+
+    const flushP = () => {
+      if (currentP.length > 0) {
+        out.push({ type: "p", lines: [...currentP] });
+        currentP = [];
+      }
+    };
+    const flushUl = () => {
+      if (currentUl.length > 0) {
+        out.push({ type: "ul", items: [...currentUl] });
+        currentUl = [];
+      }
+    };
+    const flushOl = () => {
+      if (currentOl.length > 0) {
+        out.push({ type: "ol", items: [...currentOl] });
+        currentOl = [];
+      }
+    };
+    const flushAll = () => {
+      flushP();
+      flushUl();
+      flushOl();
+    };
+
+    for (const rawLine of lines) {
+      const line = rawLine.trimEnd();
+      if (!line.trim()) {
+        flushAll();
+        continue;
+      }
+
+      const headingMatch = line.match(/^(#{1,3})\s+(.+)$/);
+      if (headingMatch) {
+        flushAll();
+        out.push({
+          type: "h",
+          level: headingMatch[1].length,
+          text: headingMatch[2].trim(),
+        });
+        continue;
+      }
+
+      const ulMatch = line.match(/^\s*[-*•]\s+(.+)$/);
+      if (ulMatch) {
+        flushP();
+        flushOl();
+        currentUl.push(ulMatch[1].trim());
+        continue;
+      }
+
+      const olMatch = line.match(/^\s*\d+[.)]\s+(.+)$/);
+      if (olMatch) {
+        flushP();
+        flushUl();
+        currentOl.push(olMatch[1].trim());
+        continue;
+      }
+
+      flushUl();
+      flushOl();
+      currentP.push(line.trim());
+    }
+
+    flushAll();
+    return out;
+  }, [content]);
+
+  return (
+    <div className={`space-y-3.5 text-[14px] leading-relaxed text-[#D7DCE0] ${className}`}>
+      {blocks.map((block, i) => {
+        if (block.type === "h") {
+          const cls =
+            block.level === 1
+              ? "text-lg font-bold text-white pt-1"
+              : block.level === 2
+              ? "text-base font-bold text-white pt-1"
+              : "text-sm font-bold text-white pt-0.5";
+          return (
+            <div key={i} className={cls}>
+              {renderInlineMarkdown(block.text)}
+            </div>
+          );
+        }
+        if (block.type === "ul") {
+          return (
+            <ul key={i} className="list-disc pl-6 space-y-2 marker:text-neutral-400">
+              {block.items.map((item, j) => (
+                <li key={j} className="pl-1">
+                  {renderInlineMarkdown(item)}
+                </li>
+              ))}
+            </ul>
+          );
+        }
+        if (block.type === "ol") {
+          return (
+            <ol key={i} className="list-decimal pl-6 space-y-2 marker:text-neutral-400">
+              {block.items.map((item, j) => (
+                <li key={j} className="pl-1">
+                  {renderInlineMarkdown(item)}
+                </li>
+              ))}
+            </ol>
+          );
+        }
+        return (
+          <p key={i} className="break-words">
+            {block.lines.map((ln, idx) => (
+              <React.Fragment key={idx}>
+                {idx > 0 && <br />}
+                {renderInlineMarkdown(ln)}
+              </React.Fragment>
+            ))}
+          </p>
+        );
+      })}
+    </div>
+  );
 }
 
 function sortComments(list: ThreadCommentNode[], mode: CommentSortOption): ThreadCommentNode[] {
@@ -162,6 +369,7 @@ export default function PostThreadClient({
   initialPost: ThreadPostData;
   currentUsername: string | null;
 }) {
+  const router = useRouter();
   const [post, setPost] = useState<ThreadPostData>(initialPost);
   const [sortMode, setSortMode] = useState<CommentSortOption>("best");
   const [visibleRootsCount, setVisibleRootsCount] = useState<number>(20);
@@ -172,6 +380,9 @@ export default function PostThreadClient({
   const [submittingReply, setSubmittingReply] = useState(false);
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [navCollapsed, setNavCollapsed] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [imgIndex, setImgIndex] = useState(0);
 
@@ -181,6 +392,23 @@ export default function PostThreadClient({
     [sortedRoots, visibleRootsCount]
   );
   const totalCommentCount = useMemo(() => countComments(post.comments), [post.comments]);
+
+  function handleBackToFeed() {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  }
+
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    const params = new URLSearchParams();
+    params.set("board", post.boardSlug);
+    if (q) params.set("q", q);
+    router.push(`/?${params.toString()}`);
+  }
 
   async function handlePostVote(dir: 1 | -1) {
     setErrorMsg("");
@@ -332,6 +560,7 @@ export default function PostThreadClient({
         : post.canonicalPath;
     navigator.clipboard?.writeText(fullUrl).catch(() => {});
     setCopied(true);
+    setMenuOpen(false);
     setTimeout(() => setCopied(false), 1800);
   }
 
@@ -376,9 +605,9 @@ export default function PostThreadClient({
 
         {!isCollapsed && (
           <>
-            <p className="mt-1.5 text-sm text-neutral-200 whitespace-pre-line break-words">
-              {node.body}
-            </p>
+            <div className="mt-1.5">
+              <RichMarkdownBody content={node.body} />
+            </div>
 
             <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-neutral-400">
               <div className="inline-flex items-center gap-1 bg-[#14181B] border border-[#22272B] rounded-full px-1.5 py-0.5">
@@ -472,259 +701,420 @@ export default function PostThreadClient({
 
   const netPostScore = post.upvotes - post.downvotes;
   const activeImg = post.images[imgIndex] || null;
+  const boardInitial = (post.boardSlug[0] || "r").toUpperCase();
 
   return (
-    <div className="min-h-screen bg-[#060809] text-neutral-100">
-      <header className="sticky top-0 z-30 bg-[#0E1113]/95 backdrop-blur border-b border-[#22272B]">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#14181B] hover:bg-[#1C2126] border border-[#22272B] text-xs font-semibold text-neutral-200"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              Feed
-            </Link>
-            <Link
-              href={`/?board=${encodeURIComponent(post.boardSlug)}`}
-              className="text-sm font-bold text-[#63C6F7] hover:underline truncate"
-            >
-              r/{post.boardSlug}
-            </Link>
-          </div>
-          <Link href="/" className="text-sm font-extrabold tracking-tight text-white shrink-0">
-            DailyBanter
+    <div className="min-h-screen bg-[#0B0D0E] text-neutral-100 flex flex-col">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 h-14 bg-[#0E1113]/95 backdrop-blur border-b border-[#22272B] px-3 sm:px-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setNavCollapsed((v) => !v)}
+            className="p-2 rounded-full hover:bg-[#181C1F] text-neutral-300"
+            aria-label="Toggle navigation sidebar"
+          >
+            <PanelLeft className="w-4 h-4" />
+          </button>
+          <Link href="/" className="flex items-center gap-2 font-extrabold tracking-tight text-white">
+            <span className="w-7 h-7 rounded-full bg-[#40B9F5] text-black flex items-center justify-center text-xs font-black">
+              DB
+            </span>
+            <span className="text-base hidden sm:inline">DailyBanter</span>
           </Link>
+        </div>
+
+        <form onSubmit={handleSearchSubmit} className="flex-1 max-w-xl">
+          <div className="relative flex items-center">
+            <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={`Search in r/${post.boardSlug}`}
+              className="w-full bg-[#181C1F] hover:bg-[#1E2328] focus:bg-[#14181B] border border-[#262C32] focus:border-[#40B9F5] rounded-full pl-9 pr-4 py-1.5 text-sm text-neutral-100 placeholder:text-neutral-400 focus:outline-none transition-colors"
+            />
+          </div>
+        </form>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/?compose=1"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-[#181C1F] text-xs font-semibold text-neutral-200"
+          >
+            <Plus className="w-4 h-4" />
+            <span className="hidden md:inline">Create</span>
+          </Link>
+          {currentUsername && (
+            <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-[#181C1F] border border-[#22272B] text-xs text-neutral-300">
+              u/{currentUsername}
+            </span>
+          )}
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-5">
-          {errorMsg && (
-            <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/40 text-xs text-red-200">
-              {errorMsg}
-            </div>
-          )}
+      {/* Main 3-Column Body */}
+      <div className="flex-1 max-w-[1440px] w-full mx-auto flex">
+        {/* Left Navigation Rail */}
+        {!navCollapsed && (
+          <aside className="hidden lg:flex w-60 shrink-0 flex-col border-r border-[#1C2126] px-3 py-4 gap-5 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto">
+            <nav className="space-y-1 text-sm">
+              <Link
+                href="/"
+                className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-[#161A1D] text-neutral-200 font-medium"
+              >
+                <Home className="w-4 h-4 text-neutral-400" />
+                Home
+              </Link>
+              <Link
+                href="/?sort=hot"
+                className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-[#161A1D] text-neutral-200 font-medium"
+              >
+                <Flame className="w-4 h-4 text-neutral-400" />
+                Popular
+              </Link>
+              <Link
+                href="/?category=news"
+                className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-[#161A1D] text-neutral-200 font-medium"
+              >
+                <Newspaper className="w-4 h-4 text-neutral-400" />
+                News
+              </Link>
+              <Link
+                href="/?explore=1"
+                className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-[#161A1D] text-neutral-200 font-medium"
+              >
+                <Compass className="w-4 h-4 text-neutral-400" />
+                Explore
+              </Link>
+            </nav>
 
-          <article className="bg-[#0E1113] border border-[#22272B] rounded-2xl p-4 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-400">
+            <div className="border-t border-[#1C2126] pt-4 space-y-2">
+              <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                Current Community
+              </p>
               <Link
                 href={`/?board=${encodeURIComponent(post.boardSlug)}`}
-                className="font-bold text-[#63C6F7] hover:underline"
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#14181B] border border-[#22272B] text-xs font-semibold text-white"
               >
-                r/{post.boardSlug}
-              </Link>
-              <span>•</span>
-              <span>Posted by u/{post.author}</span>
-              <span>•</span>
-              <time dateTime={new Date(post.createdAt).toISOString()}>
-                {formatTimeAgo(post.createdAt)}
-              </time>
-              {post.locked && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px] font-semibold">
-                  <Lock className="w-3 h-3" /> Locked
+                <span className="w-5 h-5 rounded-full bg-[#40B9F5]/20 text-[#63C6F7] flex items-center justify-center text-[11px] font-bold">
+                  {boardInitial}
                 </span>
-              )}
+                <span className="truncate">r/{post.boardSlug}</span>
+              </Link>
             </div>
+          </aside>
+        )}
 
-            <h1 className="text-xl sm:text-2xl font-bold text-white leading-snug">
-              {post.title}
-            </h1>
-
-            {activeImg && (
-              <div className="relative rounded-xl overflow-hidden border border-[#22272B] bg-[#090B0C]">
-                <img
-                  src={activeImg}
-                  alt={post.title}
-                  loading={imgIndex === 0 ? "eager" : "lazy"}
-                  className="w-full max-h-[520px] object-contain"
-                />
-                {post.images.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setImgIndex((i) => (i - 1 + post.images.length) % post.images.length)
-                      }
-                      className="absolute left-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/75 text-white border border-[#2A3036]"
-                      aria-label="Previous image"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setImgIndex((i) => (i + 1) % post.images.length)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/75 text-white border border-[#2A3036]"
-                      aria-label="Next image"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                    <span className="absolute bottom-2 right-2 px-2.5 py-0.5 rounded-full bg-black/80 text-xs font-semibold">
-                      {imgIndex + 1} / {post.images.length}
-                    </span>
-                  </>
-                )}
+        {/* Center Thread + Right Community Card */}
+        <main className="flex-1 px-3 sm:px-6 py-5 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-6 max-w-6xl mx-auto">
+          <div className="space-y-4 min-w-0">
+            {errorMsg && (
+              <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/40 text-xs text-red-200">
+                {errorMsg}
               </div>
             )}
 
-            {post.url && (
-              <a
-                href={post.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm text-[#40B9F5] hover:underline break-all"
-              >
-                <ExternalLink className="w-4 h-4 shrink-0" />
-                {post.url}
-              </a>
-            )}
-
-            {post.body && (
-              <div className="text-sm text-neutral-200 whitespace-pre-line leading-relaxed break-words">
-                {post.body}
-              </div>
-            )}
-
-            <div className="pt-3 border-t border-[#22272B] flex flex-wrap items-center gap-3 text-xs">
-              <div className="inline-flex items-center gap-1.5 bg-[#14181B] border border-[#22272B] rounded-full px-2.5 py-1">
-                <button
-                  type="button"
-                  onClick={() => handlePostVote(1)}
-                  className={
-                    post.userVote === 1 ? "text-[#40B9F5]" : "text-neutral-400 hover:text-white"
-                  }
-                  aria-label="Upvote post"
-                >
-                  <ArrowBigUp className="w-5 h-5 fill-current" />
-                </button>
-                <span className="font-bold text-neutral-100">{netPostScore}</span>
-                <button
-                  type="button"
-                  onClick={() => handlePostVote(-1)}
-                  className={
-                    post.userVote === -1 ? "text-indigo-400" : "text-neutral-400 hover:text-white"
-                  }
-                  aria-label="Downvote post"
-                >
-                  <ArrowBigDown className="w-5 h-5 fill-current" />
-                </button>
-              </div>
-
-              <div className="inline-flex items-center gap-1.5 bg-[#14181B] border border-[#22272B] rounded-full px-3 py-1.5 text-neutral-300">
-                <MessageSquare className="w-3.5 h-3.5" />
-                <span>{totalCommentCount} comments</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleShare}
-                className="inline-flex items-center gap-1.5 bg-[#14181B] hover:bg-[#1C2126] border border-[#22272B] rounded-full px-3 py-1.5 text-neutral-300"
-              >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5" />}
-                <span>{copied ? "Link copied" : "Share"}</span>
-              </button>
-            </div>
-          </article>
-
-          <section className="bg-[#0E1113] border border-[#22272B] rounded-2xl p-4 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-white">
-                Discussion ({totalCommentCount})
-              </h2>
-              <div className="flex items-center gap-1 text-xs">
-                {(["best", "top", "new", "controversial"] as const).map((mode) => (
+            <article className="bg-[#0E1113] border border-[#1E2328] rounded-2xl p-4 sm:p-6 space-y-4">
+              {/* Back circle + Community & Author header */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <button
-                    key={mode}
                     type="button"
-                    onClick={() => setSortMode(mode)}
-                    className={`px-2.5 py-1 rounded-full capitalize font-medium ${
-                      sortMode === mode
-                        ? "bg-[#22272B] text-[#63C6F7]"
-                        : "text-neutral-400 hover:text-neutral-200"
-                    }`}
+                    onClick={handleBackToFeed}
+                    className="w-8 h-8 rounded-full bg-[#181C1F] hover:bg-[#22282E] border border-[#262C32] flex items-center justify-center text-neutral-200 shrink-0"
+                    aria-label="Back to feed"
                   >
-                    {mode}
+                    <ArrowLeft className="w-4 h-4" />
                   </button>
-                ))}
-              </div>
-            </div>
+                  <div className="w-7 h-7 rounded-full bg-[#242B32] text-[#63C6F7] flex items-center justify-center text-xs font-bold shrink-0">
+                    {boardInitial}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-neutral-400 min-w-0">
+                    <Link
+                      href={`/?board=${encodeURIComponent(post.boardSlug)}`}
+                      className="font-bold text-neutral-100 hover:underline"
+                    >
+                      r/{post.boardSlug}
+                    </Link>
+                    <span>•</span>
+                    <time dateTime={new Date(post.createdAt).toISOString()}>
+                      {formatTimeAgo(post.createdAt)}
+                    </time>
+                    {post.locked && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px] font-semibold">
+                        <Lock className="w-3 h-3" /> Locked
+                      </span>
+                    )}
+                  </div>
+                </div>
 
-            {post.locked ? (
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
-                This thread is locked. New comments and replies are disabled.
-              </div>
-            ) : currentUsername ? (
-              <form onSubmit={handleRootCommentSubmit} className="space-y-2.5">
-                <textarea
-                  rows={3}
-                  value={rootCommentBody}
-                  onChange={(e) => setRootCommentBody(e.target.value)}
-                  placeholder={`Comment as u/${currentUsername}...`}
-                  className="w-full bg-[#14181B] border border-[#2A3036] focus:border-[#40B9F5] rounded-xl p-3 text-sm text-neutral-100 focus:outline-none"
-                />
-                <div className="flex justify-end">
+                <div className="relative shrink-0">
                   <button
-                    type="submit"
-                    disabled={submittingRoot}
-                    className="px-4 py-2 rounded-full bg-[#40B9F5] hover:bg-[#27A6E6] text-black text-xs font-bold inline-flex items-center gap-1.5"
+                    type="button"
+                    onClick={() => setMenuOpen((o) => !o)}
+                    className="p-1.5 rounded-full hover:bg-[#181C1F] text-neutral-400 hover:text-white"
+                    aria-label="More post options"
                   >
-                    <Send className="w-3.5 h-3.5" />
-                    {submittingRoot ? "Posting..." : "Comment"}
+                    <MoreHorizontal className="w-4 h-4" />
+                  </button>
+                  {menuOpen && (
+                    <div className="absolute right-0 mt-1 w-40 rounded-xl bg-[#14181B] border border-[#262C32] shadow-lg py-1 z-20 text-xs">
+                      <button
+                        type="button"
+                        onClick={handleShare}
+                        className="w-full text-left px-3 py-2 hover:bg-[#1E2429] text-neutral-200"
+                      >
+                        Copy post link
+                      </button>
+                      <Link
+                        href={`/?board=${encodeURIComponent(post.boardSlug)}`}
+                        className="block px-3 py-2 hover:bg-[#1E2429] text-neutral-200"
+                      >
+                        View community
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="text-xs text-neutral-400 pl-10 -mt-2">
+                u/{post.author}
+              </div>
+
+              <h1 className="text-xl sm:text-2xl font-bold text-white leading-snug">
+                {post.title}
+              </h1>
+
+              {activeImg && (
+                <div className="relative rounded-xl overflow-hidden border border-[#22272B] bg-[#090B0C]">
+                  <img
+                    src={activeImg}
+                    alt={post.title}
+                    loading={imgIndex === 0 ? "eager" : "lazy"}
+                    className="w-full max-h-[520px] object-contain"
+                  />
+                  {post.images.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setImgIndex((i) => (i - 1 + post.images.length) % post.images.length)
+                        }
+                        className="absolute left-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/75 text-white border border-[#2A3036]"
+                        aria-label="Previous image"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setImgIndex((i) => (i + 1) % post.images.length)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-full bg-black/75 text-white border border-[#2A3036]"
+                        aria-label="Next image"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                      <span className="absolute bottom-2 right-2 px-2.5 py-0.5 rounded-full bg-black/80 text-xs font-semibold">
+                        {imgIndex + 1} / {post.images.length}
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {post.url && (
+                <a
+                  href={post.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm text-[#40B9F5] hover:underline break-all"
+                >
+                  <ExternalLink className="w-4 h-4 shrink-0" />
+                  {post.url}
+                </a>
+              )}
+
+              {post.body && <RichMarkdownBody content={post.body} />}
+
+              <div className="pt-2 flex flex-wrap items-center gap-2.5 text-xs">
+                <div className="inline-flex items-center gap-1.5 bg-[#181C1F] border border-[#242A30] rounded-full px-2.5 py-1">
+                  <button
+                    type="button"
+                    onClick={() => handlePostVote(1)}
+                    className={
+                      post.userVote === 1 ? "text-[#40B9F5]" : "text-neutral-400 hover:text-white"
+                    }
+                    aria-label="Upvote post"
+                  >
+                    <ArrowBigUp className="w-5 h-5 fill-current" />
+                  </button>
+                  <span className="font-bold text-neutral-100">{netPostScore}</span>
+                  <button
+                    type="button"
+                    onClick={() => handlePostVote(-1)}
+                    className={
+                      post.userVote === -1 ? "text-indigo-400" : "text-neutral-400 hover:text-white"
+                    }
+                    aria-label="Downvote post"
+                  >
+                    <ArrowBigDown className="w-5 h-5 fill-current" />
                   </button>
                 </div>
-              </form>
-            ) : (
-              <div className="p-3.5 rounded-xl bg-[#14181B] border border-[#22272B] flex items-center justify-between gap-3 text-xs">
-                <span className="text-neutral-300">Log in on the feed to comment or vote.</span>
-                <Link
-                  href="/"
-                  className="px-3.5 py-1.5 rounded-full bg-[#40B9F5] text-black font-bold shrink-0"
-                >
-                  Go to Login
-                </Link>
-              </div>
-            )}
 
-            <div className="divide-y divide-[#1A1F24]">
-              {visibleRoots.length === 0 ? (
-                <p className="py-6 text-center text-sm text-neutral-500">
-                  No comments yet. Start the thread above.
-                </p>
-              ) : (
-                visibleRoots.map((root) => renderCommentNode(root, 0))
-              )}
-            </div>
+                <div className="inline-flex items-center gap-1.5 bg-[#181C1F] border border-[#242A30] rounded-full px-3 py-1.5 text-neutral-300">
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>{totalCommentCount}</span>
+                </div>
 
-            {sortedRoots.length > visibleRootsCount && (
-              <div className="pt-2 flex justify-center">
                 <button
                   type="button"
-                  onClick={() => setVisibleRootsCount((c) => c + 20)}
-                  className="px-4 py-2 rounded-full bg-[#14181B] hover:bg-[#1C2126] border border-[#22272B] text-xs font-semibold text-[#63C6F7]"
+                  onClick={handleShare}
+                  className="inline-flex items-center gap-1.5 bg-[#181C1F] hover:bg-[#22282E] border border-[#242A30] rounded-full px-3 py-1.5 text-neutral-300"
                 >
-                  Load more comments ({sortedRoots.length - visibleRootsCount} remaining)
+                  {copied ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  ) : (
+                    <Share2 className="w-3.5 h-3.5" />
+                  )}
+                  <span>{copied ? "Copied" : "Share"}</span>
                 </button>
               </div>
-            )}
-          </section>
-        </div>
+            </article>
 
-        <aside className="space-y-4">
-          <div className="bg-[#0E1113] border border-[#22272B] rounded-2xl p-4 space-y-2.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-neutral-400">
-              Community
-            </p>
-            <p className="text-base font-bold text-white">r/{post.boardSlug}</p>
-            <p className="text-xs text-neutral-400">{post.boardName}</p>
-            <Link
-              href={`/?board=${encodeURIComponent(post.boardSlug)}`}
-              className="mt-2 inline-flex items-center justify-center w-full px-4 py-2 rounded-full bg-[#14181B] hover:bg-[#1C2126] border border-[#22272B] text-xs font-semibold text-neutral-200"
-            >
-              Browse r/{post.boardSlug}
-            </Link>
+            {/* Comments Section */}
+            <section className="bg-[#0E1113] border border-[#1E2328] rounded-2xl p-4 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-white">
+                  Comments ({totalCommentCount})
+                </h2>
+                <div className="flex items-center gap-1 text-xs">
+                  {(["best", "top", "new", "controversial"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setSortMode(mode)}
+                      className={`px-2.5 py-1 rounded-full capitalize font-medium ${
+                        sortMode === mode
+                          ? "bg-[#22272B] text-[#63C6F7]"
+                          : "text-neutral-400 hover:text-neutral-200"
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {post.locked ? (
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+                  This thread is locked. New comments and replies are disabled.
+                </div>
+              ) : currentUsername ? (
+                <form onSubmit={handleRootCommentSubmit} className="space-y-2.5">
+                  <textarea
+                    rows={3}
+                    value={rootCommentBody}
+                    onChange={(e) => setRootCommentBody(e.target.value)}
+                    placeholder={`Add a comment as u/${currentUsername}...`}
+                    className="w-full bg-[#14181B] border border-[#2A3036] focus:border-[#40B9F5] rounded-xl p-3 text-sm text-neutral-100 focus:outline-none"
+                  />
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={submittingRoot}
+                      className="px-4 py-2 rounded-full bg-[#40B9F5] hover:bg-[#27A6E6] text-black text-xs font-bold inline-flex items-center gap-1.5"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      {submittingRoot ? "Posting..." : "Comment"}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="p-3.5 rounded-xl bg-[#14181B] border border-[#22272B] flex items-center justify-between gap-3 text-xs">
+                  <span className="text-neutral-300">Log in on the feed to comment or vote.</span>
+                  <Link
+                    href="/"
+                    className="px-3.5 py-1.5 rounded-full bg-[#40B9F5] text-black font-bold shrink-0"
+                  >
+                    Go to Login
+                  </Link>
+                </div>
+              )}
+
+              <div className="divide-y divide-[#1A1F24]">
+                {visibleRoots.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-neutral-500">
+                    No comments yet. Start the thread above.
+                  </p>
+                ) : (
+                  visibleRoots.map((root) => renderCommentNode(root, 0))
+                )}
+              </div>
+
+              {sortedRoots.length > visibleRootsCount && (
+                <div className="pt-2 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleRootsCount((c) => c + 20)}
+                    className="px-4 py-2 rounded-full bg-[#14181B] hover:bg-[#1C2126] border border-[#22272B] text-xs font-semibold text-[#63C6F7]"
+                  >
+                    Load more comments ({sortedRoots.length - visibleRootsCount} remaining)
+                  </button>
+                </div>
+              )}
+            </section>
           </div>
-        </aside>
-      </main>
+
+          {/* Right Community Card */}
+          <aside className="space-y-4">
+            <div className="bg-[#121518] border border-[#1E2328] rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <Link
+                  href={`/?board=${encodeURIComponent(post.boardSlug)}`}
+                  className="text-base font-bold text-white hover:underline truncate"
+                >
+                  r/{post.boardSlug}
+                </Link>
+                <Link
+                  href={`/?board=${encodeURIComponent(post.boardSlug)}`}
+                  className="px-3.5 py-1 rounded-full bg-[#40B9F5] hover:bg-[#27A6E6] text-black text-xs font-bold shrink-0"
+                >
+                  Open Board
+                </Link>
+              </div>
+
+              <p className="text-xs font-semibold text-neutral-200">{post.boardName}</p>
+              {post.boardDescription && (
+                <p className="text-xs text-neutral-400 leading-relaxed">
+                  {post.boardDescription}
+                </p>
+              )}
+
+              <div className="pt-1 space-y-1.5 text-xs text-neutral-400 border-t border-[#1E2328]">
+                <div className="flex items-center gap-2 pt-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-neutral-500" />
+                  <span>Created {formatCreatedDate(post.boardCreatedAt)}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Globe className="w-3.5 h-3.5 text-neutral-500" />
+                  <span>Public</span>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-[#1E2328] flex items-center justify-between text-xs">
+                <div>
+                  <div className="font-bold text-white">{post.boardPostCount}</div>
+                  <div className="text-neutral-500">Total posts</div>
+                </div>
+                <div className="text-right">
+                  <div className="font-bold text-white">{totalCommentCount}</div>
+                  <div className="text-neutral-500">Thread replies</div>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </main>
+      </div>
     </div>
   );
 }

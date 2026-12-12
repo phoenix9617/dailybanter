@@ -170,7 +170,11 @@ async function DynamicPostThread({ params }: PageProps) {
     );
   }
 
-  const session = await getSessionUser();
+  const [session, boardPostCount] = await Promise.all([
+    getSessionUser(),
+    prisma.post.count({ where: { boardId: post.boardId, isSpam: false } }),
+  ]);
+
   const upvotes = post.votes.filter((v) => v.value === 1).length;
   const downvotes = post.votes.filter((v) => v.value === -1).length;
   const userVote = session
@@ -215,6 +219,9 @@ async function DynamicPostThread({ params }: PageProps) {
     id: post.id,
     boardSlug: post.board.slug,
     boardName: post.board.name,
+    boardDescription: post.board.description,
+    boardCreatedAt: post.board.createdAt.getTime(),
+    boardPostCount,
     canonicalPath,
     title: post.title,
     body: post.body,
@@ -251,7 +258,7 @@ export default function PostDetailPage({ params }: PageProps) {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen bg-[#060809] text-neutral-400 flex items-center justify-center p-6">
+        <main className="min-h-screen bg-[#0B0D0E] text-neutral-400 flex items-center justify-center p-6">
           <div className="text-sm">Loading discussion thread...</div>
         </main>
       }
