@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { fetchFinnhubNews } from "@/lib/finnhub";
+import { ensureCoreBoards } from "@/lib/boards";
 
 function isAuthorized(req: Request): boolean {
   const secret = (process.env.CRON_SECRET || "").trim();
@@ -32,19 +33,15 @@ async function runFinnhubCron(req: Request) {
       );
     }
 
-    const boards = await prisma.board.findMany({
-      select: { id: true, slug: true },
-    });
-    if (boards.length === 0) {
-      return NextResponse.json({ error: "No boards found in database." }, { status: 400 });
-    }
-
-    const boardBySlug = new Map(boards.map((b) => [b.slug.toLowerCase(), b.id]));
+    const boardBySlug = await ensureCoreBoards();
     const fallbackBoardId =
       boardBySlug.get("business") ||
       boardBySlug.get("news") ||
-      boardBySlug.get("general") ||
-      boards[0].id;
+      Array.from(boardBySlug.values())[0];
+
+    if (!fallbackBoardId) {
+      return NextResponse.json({ error: "No boards found in database." }, { status: 400 });
+    }
 
     const articles = await fetchFinnhubNews({
       category: "general",
