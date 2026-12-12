@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { getPostPath, slugifyTitle } from "@/lib/post-url";
 import PostThreadClient, {
+  type SidebarBoardItem,
   type ThreadCommentNode,
   type ThreadPostData,
 } from "@/components/PostThreadClient";
@@ -170,9 +171,13 @@ async function DynamicPostThread({ params }: PageProps) {
     );
   }
 
-  const [session, boardPostCount] = await Promise.all([
+  const [session, boardPostCount, allBoards] = await Promise.all([
     getSessionUser(),
     prisma.post.count({ where: { boardId: post.boardId, isSpam: false } }),
+    prisma.board.findMany({
+      select: { slug: true, name: true },
+      orderBy: { slug: "asc" },
+    }),
   ]);
 
   const upvotes = post.votes.filter((v) => v.value === 1).length;
@@ -240,6 +245,8 @@ async function DynamicPostThread({ params }: PageProps) {
     comments: buildTree(post.comments, session?.id),
   };
 
+  const sidebarBoards: SidebarBoardItem[] = allBoards;
+
   return (
     <>
       <script
@@ -248,6 +255,7 @@ async function DynamicPostThread({ params }: PageProps) {
       />
       <PostThreadClient
         initialPost={initialPost}
+        boards={sidebarBoards}
         currentUsername={session?.username ?? null}
       />
     </>
