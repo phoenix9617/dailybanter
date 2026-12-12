@@ -1935,7 +1935,7 @@ export default function DailyBanterApp() {
                 return (
                   <article
                     key={post.id}
-                    onClick={() => openPostThread(post.id)}
+                    onClick={(e) => openPostThread(post.id, e)}
                     className="py-3 px-2.5 rounded-xl hover:bg-[#0E1113] cursor-pointer transition-colors"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-400 mb-1.5">
@@ -2084,7 +2084,7 @@ export default function DailyBanterApp() {
                       </div>
 
                       <button
-                        onClick={() => openPostThread(post.id)}
+                        onClick={(e) => openPostThread(post.id, e)}
                         className="inline-flex items-center gap-1.5 bg-[#181C1F] hover:bg-[#22272B] rounded-full px-3 py-1.5 font-medium"
                       >
                         <MessageSquare className="w-3.5 h-3.5" />
