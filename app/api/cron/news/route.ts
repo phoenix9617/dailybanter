@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { fetchNewsDataArticles } from "@/lib/newsdata";
 import { ensureCoreBoards } from "@/lib/boards";
+import { createDedupeIndex } from "@/lib/dedupe";
 
 function isAuthorized(req: Request): boolean {
   const secret = (process.env.CRON_SECRET || "").trim();
@@ -48,23 +49,14 @@ async function runNewsCron(req: Request) {
       categories: ["business", "politics", "technology", "sports", "top"],
     });
 
+    const dedupe = await createDedupeIndex(800);
     let created = 0;
     let skipped = 0;
     const errors: string[] = [];
 
     for (const item of articles) {
       try {
-        const existing = await prisma.post.findFirst({
-          where: {
-            OR: [
-              ...(item.url ? [{ url: item.url }] : []),
-              { title: item.title },
-            ],
-          },
-          select: { id: true },
-        });
-
-        if (existing) {
+        if (dedupe.isDuplicate({ title: item.title, url: item.url })) {
           skipped += 1;
           continue;
         }
@@ -84,6 +76,7 @@ async function runNewsCron(req: Request) {
           },
         });
 
+        dedupe.markSeen({ title: item.title, url: item.url });
         created += 1;
       } catch (itemErr: any) {
         errors.push(`${item.title.slice(0, 50)}: ${itemErr?.message || "insert failed"}`);
@@ -113,3 +106,4 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   return runNewsCron(req);
 }
+
