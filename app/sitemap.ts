@@ -1,8 +1,14 @@
 ﻿import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
+import { getPostPath } from "@/lib/post-url";
+
+function hasValidDbUrl(): boolean {
+  const url = process.env.DATABASE_URL || "";
+  return url.startsWith("postgres://") || url.startsWith("postgresql://");
+}
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = "https://dailybanter.site";
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://dailybanter.site").replace(/\/+$/, "");
 
   const staticRoutes: MetadataRoute.Sitemap = [
     {
@@ -13,13 +19,34 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
+  if (!hasValidDbUrl()) {
+    return staticRoutes;
+  }
+
   try {
     const [boards, posts] = await Promise.all([
-      prisma.board.findMany({ select: { slug: true, createdAt: true } }),
+      prisma.board.findMany({
+        where: {
+          posts: {
+            some: { isSpam: false },
+          },
+        },
+        select: { slug: true, createdAt: true },
+        orderBy: { slug: "asc" },
+      }),
       prisma.post.findMany({
-        where: { isSpam: false },
-        select: { id: true, createdAt: true, editedAt: true },
-        take: 500,
+        where: {
+          isSpam: false,
+          board: { slug: { not: "" } },
+        },
+        select: {
+          id: true,
+          title: true,
+          createdAt: true,
+          editedAt: true,
+          board: { select: { slug: true } },
+        },
+        take: 1000,
         orderBy: { createdAt: "desc" },
       }),
     ]);
@@ -31,12 +58,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
     }));
 
-    const postRoutes: MetadataRoute.Sitemap = posts.map((p) => ({
-      url: `${baseUrl}/?post=${encodeURIComponent(p.id)}`,
-      lastModified: p.editedAt || p.createdAt,
-      changeFrequency: "weekly",
-      priority: 0.6,
-    }));
+    const postRoutes: MetadataRoute.Sitemap = posts
+      .filter((p) => Boolean(p.board?.slug))
+      .map((p) => {
+        const postPath = getPostPath({
+          boardSlug: p.board.slug,
+          id: p.id,
+          title: p.title,
+        });
+        return {
+          url: `${baseUrl}${postPath.startsWith("/") ? postPath : `/${postPath}`}`,
+          lastModified: p.editedAt || p.createdAt,
+          changeFrequency: "weekly",
+          priority: 0.6,
+        };
+      });
 
     return [...staticRoutes, ...boardRoutes, ...postRoutes];
   } catch (err) {
