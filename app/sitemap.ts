@@ -52,7 +52,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ]);
 
     const boardRoutes: MetadataRoute.Sitemap = boards.map((b) => ({
-      url: `${baseUrl}/?board=${encodeURIComponent(b.slug)}`,
+      url: `${baseUrl}/r/${encodeURIComponent(b.slug)}`,
       lastModified: b.createdAt,
       changeFrequency: "daily",
       priority: 0.7,

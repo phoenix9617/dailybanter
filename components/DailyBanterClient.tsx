@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
@@ -516,7 +516,7 @@ function CommentItem({
             {comment.authorFlair}
           </span>
         )}
-        <span>•</span>
+        <span>â€¢</span>
         <span>{timeAgo(comment.createdAt)}</span>
         {comment.editedAt && <span className="text-neutral-500 italic">(edited)</span>}
         {collapsed && (
@@ -724,7 +724,9 @@ export default function DailyBanterApp() {
   useEffect(() => {
     if (deepLinkApplied || loading || typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    const boardParam = params.get("board");
+    const pathMatch = window.location.pathname.match(/^\/r\/([^/]+)\/?$/i);
+    const pathBoard = pathMatch ? decodeURIComponent(pathMatch[1]).trim().toLowerCase() : null;
+    const boardParam = (params.get("board") || pathBoard || "").trim().toLowerCase() || null;
     const postParam = params.get("post");
 
     if (boardParam && boards.some((b) => b.slug === boardParam)) {
@@ -1865,7 +1867,7 @@ export default function DailyBanterApp() {
                     className="hover:text-white"
                     title="Clear board filter"
                   >
-                    Ã—
+                    Ãƒâ€”
                   </button>
                 </span>
               )}
@@ -1963,9 +1965,9 @@ export default function DailyBanterApp() {
                         >
                           b/{post.board}
                         </button>
-                        <span>•</span>
+                        <span>â€¢</span>
                         <span>{timeAgo(post.createdAt)}</span>
-                        <span>•</span>
+                        <span>â€¢</span>
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -2344,14 +2346,14 @@ export default function DailyBanterApp() {
                       <div className="min-w-0">
                         <div className="text-[11px] text-neutral-400 flex items-center gap-1">
                           <span className="font-semibold text-neutral-300">b/{rp.board}</span>
-                          <span>•</span>
+                          <span>â€¢</span>
                           <span>{timeAgo(rp.createdAt)}</span>
                         </div>
                         <div className="text-xs font-semibold text-neutral-200 group-hover:text-[#63C6F7] line-clamp-2 mt-0.5">
                           {rp.title}
                         </div>
                         <div className="text-[11px] text-neutral-500 mt-0.5">
-                          {rep} upvotes • {cCount} comments
+                          {rep} upvotes â€¢ {cCount} comments
                         </div>
                       </div>
                       {rp.images[0] && (
@@ -2515,7 +2517,7 @@ export default function DailyBanterApp() {
                         }
                         className="text-red-400 hover:text-red-300"
                       >
-                        Ã—
+                        Ãƒâ€”
                       </button>
                     </span>
                   ))}
@@ -2726,7 +2728,7 @@ export default function DailyBanterApp() {
             <div className="flex items-center justify-between border-b border-[#22272B] pb-3 mb-4">
               <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-400">
                 <span className="font-bold text-[#63C6F7]">b/{selectedPost.board}</span>
-                <span>•</span>
+                <span>â€¢</span>
                 <button
                   onClick={() => {
                     setSelectedPostId(null);
@@ -2737,7 +2739,7 @@ export default function DailyBanterApp() {
                 >
                   u/{selectedPost.author}
                 </button>
-                <span>•</span>
+                <span>â€¢</span>
                 <span>{timeAgo(selectedPost.createdAt)}</span>
                 {selectedPost.locked && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px] font-semibold">

@@ -126,7 +126,7 @@ async function DirectoryLinks() {
     return (
       <nav aria-label="Directory links" className="sr-only">
         {boards.map((b) => (
-          <a key={b.slug} href={`/?board=${encodeURIComponent(b.slug)}`}>
+          <a key={b.slug} href={`/r/${encodeURIComponent(b.slug)}`}>
             {b.name || b.slug}
           </a>
         ))}
