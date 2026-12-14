@@ -1,64 +1,125 @@
-﻿import type { MetadataRoute } from "next";
+import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { getPostPath } from "@/lib/post-url";
+
+const THREADS_PER_SHARD = 5000;
 
 function hasValidDbUrl(): boolean {
   const url = process.env.DATABASE_URL || "";
   return url.startsWith("postgres://") || url.startsWith("postgresql://");
 }
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+function normalizeTag(raw: string): string {
+  return String(raw || "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9-_]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+}
+
+export async function generateSitemaps() {
+  // Shard 0: Homepage + active boards + qualifying /t/[tag] hubs
+  // Shard 1: Threads 1 - 5,000
+  // Shard 2: Threads 5,001 - 10,000
+  return [{ id: 0 }, { id: 1 }, { id: 2 }];
+}
+
+export default async function sitemap(props: {
+  id: Promise<string>;
+}): Promise<MetadataRoute.Sitemap> {
+  const rawId = await props.id;
+  const shardId = Number(rawId) || 0;
   const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://dailybanter.site").replace(/\/+$/, "");
 
-  const staticRoutes: MetadataRoute.Sitemap = [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: "hourly",
-      priority: 1,
-    },
-  ];
-
   if (!hasValidDbUrl()) {
-    return staticRoutes;
+    return shardId === 0
+      ? [{ url: baseUrl, lastModified: new Date(), changeFrequency: "hourly", priority: 1 }]
+      : [];
   }
 
   try {
-    const [boards, posts] = await Promise.all([
-      prisma.board.findMany({
-        where: {
-          posts: {
-            some: { isSpam: false },
-          },
-        },
-        select: { slug: true, createdAt: true },
-        orderBy: { slug: "asc" },
-      }),
-      prisma.post.findMany({
-        where: {
-          isSpam: false,
-          board: { slug: { not: "" } },
-        },
-        select: {
-          id: true,
-          title: true,
-          createdAt: true,
-          editedAt: true,
-          board: { select: { slug: true } },
-        },
-        take: 1000,
-        orderBy: { createdAt: "desc" },
-      }),
-    ]);
+    if (shardId === 0) {
+      const [boards, recentTaggedPosts] = await Promise.all([
+        prisma.board.findMany({
+          where: { posts: { some: { isSpam: false } } },
+          select: { slug: true, createdAt: true },
+          orderBy: { slug: "asc" },
+        }),
+        prisma.post.findMany({
+          where: { isSpam: false, tags: { not: "" } },
+          select: { tags: true, createdAt: true },
+          orderBy: { createdAt: "desc" },
+          take: 4000,
+        }),
+      ]);
 
-    const boardRoutes: MetadataRoute.Sitemap = boards.map((b) => ({
-      url: `${baseUrl}/r/${encodeURIComponent(b.slug)}`,
-      lastModified: b.createdAt,
-      changeFrequency: "daily",
-      priority: 0.7,
-    }));
+      const tagStats = new Map<string, { count: number; latest: Date }>();
+      for (const p of recentTaggedPosts) {
+        for (const raw of String(p.tags || "").split(",")) {
+          const slug = normalizeTag(raw);
+          if (!slug) continue;
+          const existing = tagStats.get(slug);
+          if (!existing) {
+            tagStats.set(slug, { count: 1, latest: p.createdAt });
+          } else {
+            existing.count += 1;
+            if (p.createdAt > existing.latest) existing.latest = p.createdAt;
+          }
+        }
+      }
 
-    const postRoutes: MetadataRoute.Sitemap = posts
+      const staticRoutes: MetadataRoute.Sitemap = [
+        {
+          url: baseUrl,
+          lastModified: new Date(),
+          changeFrequency: "hourly",
+          priority: 1,
+        },
+      ];
+
+      const boardRoutes: MetadataRoute.Sitemap = boards.map((b) => ({
+        url: `${baseUrl}/r/${encodeURIComponent(b.slug)}`,
+        lastModified: b.createdAt,
+        changeFrequency: "daily",
+        priority: 0.8,
+      }));
+
+      // Only include tags with >= 2 posts (matches index/noindex rule in /t/[tag])
+      const tagRoutes: MetadataRoute.Sitemap = Array.from(tagStats.entries())
+        .filter(([, meta]) => meta.count >= 2)
+        .sort((a, b) => b[1].count - a[1].count)
+        .slice(0, 1000)
+        .map(([slug, meta]) => ({
+          url: `${baseUrl}/t/${encodeURIComponent(slug)}`,
+          lastModified: meta.latest,
+          changeFrequency: "daily",
+          priority: 0.7,
+        }));
+
+      return [...staticRoutes, ...boardRoutes, ...tagRoutes];
+    }
+
+    // Thread shards (1 => offset 0, 2 => offset 5000)
+    const skip = (shardId - 1) * THREADS_PER_SHARD;
+    const posts = await prisma.post.findMany({
+      where: {
+        isSpam: false,
+        board: { slug: { not: "" } },
+      },
+      select: {
+        id: true,
+        title: true,
+        createdAt: true,
+        editedAt: true,
+        board: { select: { slug: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: THREADS_PER_SHARD,
+    });
+
+    return posts
       .filter((p) => Boolean(p.board?.slug))
       .map((p) => {
         const postPath = getPostPath({
@@ -73,10 +134,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           priority: 0.6,
         };
       });
-
-    return [...staticRoutes, ...boardRoutes, ...postRoutes];
   } catch (err) {
-    console.error("sitemap generation fallback:", err);
-    return staticRoutes;
+    console.error(`sitemap shard ${shardId} fallback:`, err);
+    return shardId === 0
+      ? [{ url: baseUrl, lastModified: new Date(), changeFrequency: "hourly", priority: 1 }]
+      : [];
   }
 }
