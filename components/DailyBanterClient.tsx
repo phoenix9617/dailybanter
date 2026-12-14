@@ -1371,7 +1371,7 @@ export default function DailyBanterApp() {
   }, [recentPostIds, posts]);
 
   const visiblePosts = useMemo(() => {
-    return posts
+    const sorted = posts
       .filter((post) => {
         if (feedMode === "spam") {
           if (!post.isSpam) return false;
@@ -1403,6 +1403,24 @@ export default function DailyBanterApp() {
           );
         return calculateHotScore(b) - calculateHotScore(a);
       });
+
+    if (sortBy === "hot" && activeBoard === "all" && sorted.length > 2) {
+      const remaining = [...sorted];
+      const diversified: Post[] = [];
+      while (remaining.length > 0) {
+        const prev1 = diversified[diversified.length - 1]?.board;
+        const prev2 = diversified[diversified.length - 2]?.board;
+        const streakBoard = prev1 && prev1 === prev2 ? prev1 : null;
+        const pickIdx = streakBoard
+          ? remaining.findIndex((p) => p.board !== streakBoard)
+          : 0;
+        const chosenIdx = pickIdx >= 0 ? pickIdx : 0;
+        diversified.push(remaining.splice(chosenIdx, 1)[0]);
+      }
+      return diversified;
+    }
+
+    return sorted;
   }, [posts, feedMode, followingList, activeBoard, activeCategory, mutedTags, searchQuery, sortBy]);
 
   const selectedPost = useMemo(() => {

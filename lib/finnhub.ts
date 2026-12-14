@@ -78,14 +78,32 @@ export async function fetchFinnhubNews(opts?: {
         .filter(Boolean)
         .slice(0, 5);
 
+      const rawHint = String(item.category || "").toLowerCase().trim();
+      const boardHint =
+        rawHint === "sports"
+          ? "sports"
+          : rawHint === "politics"
+          ? "politics"
+          : rawHint === "technology" || rawHint === "tech" || rawHint === "science"
+          ? "tech"
+          : rawHint === "general" || rawHint === "news" || rawHint === "top"
+          ? "news"
+          : endpointCategory === "general"
+          ? "news"
+          : "business";
+
       const category = inferCategoryTag({
         tags: [endpointCategory, item.category, ...relatedTickers].filter(Boolean),
-        boardSlug: "business",
+        boardSlug: boardHint,
         title,
         body: summary,
       });
 
-      const boardSlug = CATEGORY_TO_BOARD[category] || "business";
+      const boardSlug =
+        CATEGORY_TO_BOARD[category] ||
+        (boardHint === "business" && /\b(stock|market|earnings|fed|inflation|revenue|ipo|crypto|economy|business|ceo|bank|oil|trade)\b/i.test(`${title} ${summary}`)
+          ? "business"
+          : "news");
       const tags = buildTagsString({
         category,
         tags: ["finnhub", endpointCategory, ...relatedTickers],
