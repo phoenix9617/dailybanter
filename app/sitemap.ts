@@ -58,7 +58,7 @@ export default async function sitemap(props: {
 
   try {
     if (shardId === 0) {
-      const [boards, recentTaggedPosts] = await Promise.all([
+      const [boards, recentTaggedPosts, latestBoardPosts] = await Promise.all([
         prisma.board.findMany({
           where: { posts: { some: { isSpam: false } } },
           select: { slug: true, createdAt: true },
@@ -70,7 +70,21 @@ export default async function sitemap(props: {
           orderBy: { createdAt: "desc" },
           take: 4000,
         }),
+        prisma.post.findMany({
+          where: { isSpam: false, board: { slug: { not: "" } } },
+          select: { createdAt: true, board: { select: { slug: true } } },
+          orderBy: { createdAt: "desc" },
+          take: 4000,
+        }),
       ]);
+
+      const latestPostByBoard = new Map<string, Date>();
+      for (const post of latestBoardPosts) {
+        const slug = post.board?.slug;
+        if (slug && !latestPostByBoard.has(slug)) {
+          latestPostByBoard.set(slug, post.createdAt);
+        }
+      }
 
       const tagStats = new Map<string, { count: number; latest: Date }>();
       for (const p of recentTaggedPosts) {
@@ -98,7 +112,7 @@ export default async function sitemap(props: {
 
       const boardRoutes: MetadataRoute.Sitemap = boards.map((b) => ({
         url: `${baseUrl}/r/${encodeURIComponent(b.slug)}`,
-        lastModified: b.createdAt,
+        lastModified: latestPostByBoard.get(b.slug) || b.createdAt,
         changeFrequency: "daily",
         priority: 0.8,
       }));
