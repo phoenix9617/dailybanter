@@ -1,4 +1,4 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { fetchFinnhubNews } from "@/lib/finnhub";
 import { ensureCoreBoards } from "@/lib/boards";
@@ -9,6 +9,49 @@ function isAuthorized(req: Request): boolean {
   if (!secret) return false;
   const auth = (req.headers.get("authorization") || "").trim();
   return auth === `Bearer ${secret}`;
+}
+
+function sanitizeIngestedImageUrl(rawUrl: string | null | undefined, title?: string | null): string | null {
+  if (!rawUrl || typeof rawUrl !== "string") return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return null;
+  }
+
+  const combined = `${parsed.hostname}${parsed.pathname}${parsed.search}`.toLowerCase();
+  const blockedPatterns = [
+    /\blogo\b/,
+    /\bbrand\b/,
+    /\bicon\b/,
+    /\bfavicon\b/,
+    /\bavatar\b/,
+    /\bplaceholder\b/,
+    /\bdefault[-_]?image\b/,
+    /\bgeneric\b/,
+    /\bwatermark\b/,
+    /\bsocial[-_]?card\b/,
+    /reuters.*(logo|brand|default|banner)/,
+  ];
+
+  if (blockedPatterns.some((rx) => rx.test(combined))) {
+    return null;
+  }
+
+  const normalizedTitle = (title || "").toLowerCase();
+  if (normalizedTitle.includes("reuters") && /reuters/.test(parsed.pathname.toLowerCase()) && !/photo|picture|img|media|article/.test(parsed.pathname.toLowerCase())) {
+    return null;
+  }
+
+  return trimmed;
 }
 
 async function runFinnhubCron(req: Request) {
@@ -62,14 +105,15 @@ async function runFinnhubCron(req: Request) {
         }
 
         const targetBoardId = boardBySlug.get(item.boardSlug.toLowerCase()) || fallbackBoardId;
+        const safeImageUrl = sanitizeIngestedImageUrl(item.imageUrl, item.title);
 
         await prisma.post.create({
           data: {
             title: item.title,
             body: item.body,
             url: item.url,
-            imageUrl: item.imageUrl,
-            imageUrls: item.imageUrl ? JSON.stringify([item.imageUrl]) : null,
+            imageUrl: safeImageUrl,
+            imageUrls: safeImageUrl ? JSON.stringify([safeImageUrl]) : null,
             tags: item.tags,
             boardId: targetBoardId,
             authorId: author.id,
