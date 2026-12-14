@@ -19,10 +19,28 @@ function normalizeTag(raw: string): string {
 }
 
 export async function generateSitemaps() {
-  // Shard 0: Homepage + active boards + qualifying /t/[tag] hubs
-  // Shard 1: Threads 1 - 5,000
-  // Shard 2: Threads 5,001 - 10,000
-  return [{ id: 0 }, { id: 1 }, { id: 2 }];
+  const fallback = [{ id: 0 }, { id: 1 }, { id: 2 }];
+  if (!hasValidDbUrl()) {
+    return fallback;
+  }
+
+  try {
+    const totalThreads = await prisma.post.count({
+      where: {
+        isSpam: false,
+        board: { slug: { not: "" } },
+      },
+    });
+    const threadShardCount = Math.max(1, Math.ceil(totalThreads / THREADS_PER_SHARD));
+    const shards = [{ id: 0 }];
+    for (let i = 1; i <= threadShardCount; i += 1) {
+      shards.push({ id: i });
+    }
+    return shards;
+  } catch (err) {
+    console.error("generateSitemaps count fallback:", err);
+    return fallback;
+  }
 }
 
 export default async function sitemap(props: {
