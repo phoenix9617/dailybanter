@@ -2078,18 +2078,33 @@ export default function DailyBanterApp() {
                       />
                     )}
 
-                    {post.url && (
-                      <a
-                        href={post.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 text-xs text-[#40B9F5] hover:underline mb-2"
-                      >
-                        <ExternalLink className="w-3 h-3" />
-                        {post.url}
-                      </a>
-                    )}
+                    {post.url && (() => {
+                      let urlLabel = post.url;
+                      try {
+                        const parsed = new URL(post.url);
+                        const compact = `${parsed.hostname}${parsed.pathname && parsed.pathname !== "/" ? "/..." : ""}`;
+                        if (post.url.length > 45) {
+                          urlLabel = compact;
+                        }
+                      } catch {
+                        if (post.url.length > 45) {
+                          urlLabel = `${post.url.slice(0, 42)}...`;
+                        }
+                      }
+                      return (
+                        <a
+                          href={post.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={post.url}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 max-w-full min-w-0 text-xs text-[#40B9F5] hover:underline mb-2"
+                        >
+                          <ExternalLink className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{urlLabel}</span>
+                        </a>
+                      );
+                    })()}
 
                     {post.body && (
                       <div className="text-sm text-neutral-300 line-clamp-4 mb-2.5">
