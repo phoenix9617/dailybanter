@@ -215,16 +215,29 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
         </code>
       );
     } else if (token.startsWith("http://") || token.startsWith("https://")) {
+      let label = token;
+      try {
+        const parsed = new URL(token);
+        const compact = `${parsed.hostname}${parsed.pathname && parsed.pathname !== "/" ? "/..." : ""}`;
+        if (token.length > 45) {
+          label = compact;
+        }
+      } catch {
+        if (token.length > 45) {
+          label = `${token.slice(0, 42)}...`;
+        }
+      }
       parts.push(
         <a
           key={`md-${keyIdx++}`}
           href={token}
           target="_blank"
           rel="noopener noreferrer"
+          title={token}
           onClick={(e) => e.stopPropagation()}
-          className="text-[#40B9F5] hover:underline break-all"
+          className="text-[#40B9F5] hover:underline break-words"
         >
-          {token}
+          {label}
         </a>
       );
     } else {
