@@ -980,17 +980,32 @@ export default function PostThreadClient({
                 </div>
               )}
 
-              {post.url && (
-                <a
-                  href={post.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-[#40B9F5] hover:underline break-all"
-                >
-                  <ExternalLink className="w-4 h-4 shrink-0" />
-                  {post.url}
-                </a>
-              )}
+              {post.url && (() => {
+                let urlLabel = post.url;
+                try {
+                  const parsed = new URL(post.url);
+                  const compact = `${parsed.hostname}${parsed.pathname && parsed.pathname !== "/" ? "/..." : ""}`;
+                  if (post.url.length > 45) {
+                    urlLabel = compact;
+                  }
+                } catch {
+                  if (post.url.length > 45) {
+                    urlLabel = `${post.url.slice(0, 42)}...`;
+                  }
+                }
+                return (
+                  <a
+                    href={post.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={post.url}
+                    className="inline-flex items-center gap-1.5 max-w-full min-w-0 text-xs sm:text-sm text-[#40B9F5] hover:underline"
+                  >
+                    <ExternalLink className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{urlLabel}</span>
+                  </a>
+                );
+              })()}
 
               {post.body && <RichMarkdownBody content={post.body} />}
 
