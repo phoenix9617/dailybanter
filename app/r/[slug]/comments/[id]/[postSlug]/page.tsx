@@ -191,12 +191,14 @@ async function DynamicPostThread({ params }: PageProps) {
     boardSlug: post.board.slug,
     title: post.title,
   });
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://dailybanter.site";
-  const discussionUrl = `${baseUrl}${canonicalPath}`;
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://dailybanter.site").replace(/\/+$/, "");
+  const discussionUrl = `${baseUrl}${canonicalPath.startsWith("/") ? canonicalPath : `/${canonicalPath}`}`;
+  const authorUrl = `${baseUrl}/?user=${encodeURIComponent(post.author.username)}`;
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "DiscussionForumPosting",
+    url: discussionUrl,
     headline: post.title,
     articleBody: post.body || post.title,
     datePublished: post.createdAt.toISOString(),
@@ -204,6 +206,7 @@ async function DynamicPostThread({ params }: PageProps) {
     author: {
       "@type": "Person",
       name: post.author.username,
+      url: authorUrl,
     },
     discussionUrl,
     interactionStatistic: [
