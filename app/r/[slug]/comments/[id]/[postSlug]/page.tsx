@@ -1,3 +1,4 @@
+import { parsePostTags } from "@/lib/tags";
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -194,6 +195,7 @@ async function DynamicPostThread({ params }: PageProps) {
   const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://dailybanter.site").replace(/\/+$/, "");
   const discussionUrl = `${baseUrl}${canonicalPath.startsWith("/") ? canonicalPath : `/${canonicalPath}`}`;
   const authorUrl = `${baseUrl}/?user=${encodeURIComponent(post.author.username)}`;
+  const postTags = parsePostTags(post.tags);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -209,6 +211,7 @@ async function DynamicPostThread({ params }: PageProps) {
       url: authorUrl,
     },
     discussionUrl,
+    ...(postTags.length > 0 ? { keywords: postTags.join(", ") } : {}),
     interactionStatistic: [
       {
         "@type": "InteractionCounter",
@@ -256,6 +259,20 @@ async function DynamicPostThread({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
+      {postTags.length > 0 && (
+        <nav aria-label="Post topics" className="max-w-5xl mx-auto px-4 pt-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-neutral-500">Topics:</span>
+          {postTags.map((tag) => (
+            <a
+              key={tag}
+              href={`/t/${encodeURIComponent(tag)}`}
+              className="text-xs px-2.5 py-0.5 rounded-full bg-neutral-900 border border-neutral-800 text-orange-400 hover:border-orange-500/60 hover:text-orange-300 transition"
+            >
+              #{tag}
+            </a>
+          ))}
+        </nav>
+      )}
       <PostThreadClient
         initialPost={initialPost}
         boards={sidebarBoards}

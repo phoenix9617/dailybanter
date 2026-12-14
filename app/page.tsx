@@ -1,8 +1,9 @@
-﻿import { Suspense } from "react";
+import { Suspense } from "react";
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { getPostPath } from "@/lib/post-url";
+import { parsePostTags } from "@/lib/tags";
 import DailyBanterApp from "@/components/DailyBanterClient";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://dailybanter.site").replace(/\/+$/, "");
@@ -116,6 +117,7 @@ async function DirectoryLinks() {
         select: {
           id: true,
           title: true,
+          tags: true,
           board: { select: { slug: true } },
         },
         orderBy: { createdAt: "desc" },
@@ -123,8 +125,24 @@ async function DirectoryLinks() {
       }),
     ]);
 
+    const homeTagCounts = new Map<string, number>();
+    for (const p of recentPosts) {
+      for (const t of parsePostTags(p.tags)) {
+        homeTagCounts.set(t, (homeTagCounts.get(t) || 0) + 1);
+      }
+    }
+    const topHomeTags = Array.from(homeTagCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 40)
+      .map(([tag]) => tag);
+
     return (
       <nav aria-label="Directory links" className="sr-only">
+        {topHomeTags.map((tag) => (
+          <a key={tag} href={`/t/${encodeURIComponent(tag)}`}>
+            #{tag}
+          </a>
+        ))}
         {boards.map((b) => (
           <a key={b.slug} href={`/r/${encodeURIComponent(b.slug)}`}>
             {b.name || b.slug}

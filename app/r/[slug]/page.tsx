@@ -1,8 +1,9 @@
-﻿import React, { Suspense } from "react";
+import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getPostPath } from "@/lib/post-url";
+import { parsePostTags } from "@/lib/tags";
 import DailyBanterApp from "@/components/DailyBanterClient";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://dailybanter.site").replace(/\/+$/, "");
@@ -108,6 +109,7 @@ async function BoardDirectorySection({ params }: BoardPageProps) {
         select: {
           id: true,
           title: true,
+          tags: true,
           createdAt: true,
           board: { select: { slug: true } },
         },
@@ -115,6 +117,17 @@ async function BoardDirectorySection({ params }: BoardPageProps) {
         take: 30,
       }),
     ]);
+
+    const boardTagCounts = new Map<string, number>();
+    for (const p of posts) {
+      for (const t of parsePostTags(p.tags)) {
+        boardTagCounts.set(t, (boardTagCounts.get(t) || 0) + 1);
+      }
+    }
+    const boardTags = Array.from(boardTagCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 20)
+      .map(([tag]) => tag);
 
     const boardName = board?.name || slug;
     const collectionJsonLd = {
@@ -134,6 +147,11 @@ async function BoardDirectorySection({ params }: BoardPageProps) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
         />
         <nav aria-label="Board and thread directory" className="sr-only">
+          {boardTags.map((tag) => (
+            <a key={tag} href={`/t/${encodeURIComponent(tag)}`}>
+              #{tag}
+            </a>
+          ))}
           <a href="/">Home</a>
           {boards.map((b) => (
             <a key={b.slug} href={`/r/${encodeURIComponent(b.slug)}`}>
