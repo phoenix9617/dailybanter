@@ -105,7 +105,7 @@ async function DirectoryLinks() {
   }
 
   try {
-    const [boards, recentPosts] = await Promise.all([
+    const [boards, recentPosts, tagSamplePosts] = await Promise.all([
       prisma.board.findMany({
         where: { posts: { some: { isSpam: false } } },
         select: { slug: true, name: true },
@@ -117,16 +117,21 @@ async function DirectoryLinks() {
         select: {
           id: true,
           title: true,
-          tags: true,
           board: { select: { slug: true } },
         },
         orderBy: { createdAt: "desc" },
         take: 25,
       }),
+      prisma.post.findMany({
+        where: { isSpam: false, tags: { not: "" } },
+        select: { tags: true },
+        orderBy: { createdAt: "desc" },
+        take: 250,
+      }),
     ]);
 
     const homeTagCounts = new Map<string, number>();
-    for (const p of recentPosts) {
+    for (const p of tagSamplePosts) {
       for (const t of parsePostTags(p.tags)) {
         homeTagCounts.set(t, (homeTagCounts.get(t) || 0) + 1);
       }

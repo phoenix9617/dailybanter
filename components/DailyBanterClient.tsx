@@ -1,9 +1,10 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getPostPath } from "@/lib/post-url";
+import { parsePostTags } from "@/lib/tags";
 import {
   ArrowBigUp,
   ArrowBigDown,
@@ -516,7 +517,7 @@ function CommentItem({
             {comment.authorFlair}
           </span>
         )}
-        <span>â€¢</span>
+        <span>•</span>
         <span>{timeAgo(comment.createdAt)}</span>
         {comment.editedAt && <span className="text-neutral-500 italic">(edited)</span>}
         {collapsed && (
@@ -1867,7 +1868,7 @@ export default function DailyBanterApp() {
                     className="hover:text-white"
                     title="Clear board filter"
                   >
-                    Ãƒâ€”
+                    Ã—
                   </button>
                 </span>
               )}
@@ -1965,9 +1966,9 @@ export default function DailyBanterApp() {
                         >
                           b/{post.board}
                         </button>
-                        <span>â€¢</span>
+                        <span>•</span>
                         <span>{timeAgo(post.createdAt)}</span>
-                        <span>â€¢</span>
+                        <span>•</span>
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -2033,6 +2034,26 @@ export default function DailyBanterApp() {
                         </span>
                       )}
                     </div>
+
+                    {(() => {
+                      const rawTagStr = Array.isArray(post.tags) ? post.tags.join(",") : String(post.tags || "");
+                      const cardTags = parsePostTags(rawTagStr).slice(0, 4);
+                      if (cardTags.length === 0) return null;
+                      return (
+                        <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                          {cardTags.map((tag) => (
+                            <Link
+                              key={tag}
+                              href={`/t/${encodeURIComponent(tag)}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-[11px] px-2 py-0.5 rounded-full bg-[#14181B] border border-[#242A30] text-neutral-400 hover:border-[#40B9F5]/60 hover:text-[#63C6F7] transition-colors"
+                            >
+                              #{tag}
+                            </Link>
+                          ))}
+                        </div>
+                      );
+                    })()}
 
                     <GalleryBox images={post.images} title={post.title} maxHeightClass="max-h-[420px]" />
 
@@ -2346,14 +2367,14 @@ export default function DailyBanterApp() {
                       <div className="min-w-0">
                         <div className="text-[11px] text-neutral-400 flex items-center gap-1">
                           <span className="font-semibold text-neutral-300">b/{rp.board}</span>
-                          <span>â€¢</span>
+                          <span>•</span>
                           <span>{timeAgo(rp.createdAt)}</span>
                         </div>
                         <div className="text-xs font-semibold text-neutral-200 group-hover:text-[#63C6F7] line-clamp-2 mt-0.5">
                           {rp.title}
                         </div>
                         <div className="text-[11px] text-neutral-500 mt-0.5">
-                          {rep} upvotes â€¢ {cCount} comments
+                          {rep} upvotes • {cCount} comments
                         </div>
                       </div>
                       {rp.images[0] && (
@@ -2517,7 +2538,7 @@ export default function DailyBanterApp() {
                         }
                         className="text-red-400 hover:text-red-300"
                       >
-                        Ãƒâ€”
+                        Ã—
                       </button>
                     </span>
                   ))}
@@ -2728,7 +2749,7 @@ export default function DailyBanterApp() {
             <div className="flex items-center justify-between border-b border-[#22272B] pb-3 mb-4">
               <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-400">
                 <span className="font-bold text-[#63C6F7]">b/{selectedPost.board}</span>
-                <span>â€¢</span>
+                <span>•</span>
                 <button
                   onClick={() => {
                     setSelectedPostId(null);
@@ -2739,7 +2760,7 @@ export default function DailyBanterApp() {
                 >
                   u/{selectedPost.author}
                 </button>
-                <span>â€¢</span>
+                <span>•</span>
                 <span>{timeAgo(selectedPost.createdAt)}</span>
                 {selectedPost.locked && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px] font-semibold">
