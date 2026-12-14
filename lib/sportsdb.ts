@@ -1,4 +1,5 @@
-﻿import crypto from "crypto";
+import { buildTagsString } from "@/lib/categories";
+import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 
 const LEAGUES = [
@@ -136,7 +137,7 @@ export async function syncSportsDb() {
             body: bodyParts.join("\n\n"),
             url: canonicalUrl,
             imageUrl: ev.strThumb || ev.strPoster || null,
-            tags: `sports,${league.tag}`,
+            tags: buildTagsString({ category: "sports", boardSlug: "sports", tags: ["sports", league.tag], title, body: bodyParts.join(" ") }),
             flair: league.name,
             boardId: board.id,
             authorId: botUser.id,
