@@ -110,6 +110,7 @@ async function resolveFallbackOgImage(articleUrl: string | null, title: string):
   }
 }
 
+
 async function runFinnhubCron(req: Request) {
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -149,9 +150,9 @@ async function runFinnhubCron(req: Request) {
     });
 
     const dedupe = await createDedupeIndex(800);
+    let ogLookups = 0;
     let created = 0;
     let skipped = 0;
-    let ogLookups = 0;
     const errors: string[] = [];
 
     for (const item of articles) {
