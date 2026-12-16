@@ -100,7 +100,7 @@ export async function PATCH(
       return NextResponse.json({ error: "You can only edit your own posts." }, { status: 403 });
     }
 
-    const { title, body, url, imageUrl, imageUrls, removeImage, tags, flair } =
+    const { title, body, url, imageUrl, imageUrls, removeImage, tags, flair, isSpoiler } =
       await req.json();
     const cleanTitle = title !== undefined ? String(title).trim() : existing.title;
     if (!cleanTitle) {
@@ -158,7 +158,18 @@ export async function PATCH(
         imageUrl: nextImageUrl,
         imageUrls: nextImageUrls,
         flair: nextFlair,
-        tags: parsedTags.length > 0 ? parsedTags.join(",") : "general",
+        isSpoiler: typeof isSpoiler === "boolean" ? isSpoiler : existing.isSpoiler,
+        tags: (() => {
+          const nextBodyText = body !== undefined ? String(body).trim() : existing.body;
+          const inlineHashtags = Array.from(
+            new Set(
+              `${cleanTitle} ${nextBodyText}`
+                .match(/#([a-z0-9_]+)/gi)
+                ?.map((t) => t.slice(1).toLowerCase()) || []
+            )
+          );
+          return Array.from(new Set([...parsedTags, ...inlineHashtags])).join(",") || "general";
+        })(),
         editedAt: new Date(),
       },
     });

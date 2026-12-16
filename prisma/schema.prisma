@@ -45,6 +45,7 @@ model Post {
   isSpam        Boolean  @default(false)
   tags      String     @default("general")
   flair         String?
+  isSpoiler     Boolean    @default(false)
   crosspostOfId String?
   createdAt DateTime   @default(now())
   editedAt  DateTime?

@@ -159,6 +159,7 @@ export async function GET() {
         imageUrl: images[0] || undefined,
         images,
         flair: p.flair || undefined,
+        isSpoiler: Boolean(p.isSpoiler),
         locked: Boolean(p.locked),
         isSpam: Boolean(p.isSpam),
         author: p.author.username,
@@ -225,6 +226,7 @@ export async function POST(req: Request) {
       imageUrls,
       tags,
       flair,
+      isSpoiler,
       pollOptions,
       crosspostOfId,
     } = await req.json();
@@ -304,7 +306,18 @@ export async function POST(req: Request) {
         imageUrl: finalImageUrl,
         imageUrls: finalImageUrls,
         flair: cleanFlair,
-        tags: tagString,
+        isSpoiler: Boolean(isSpoiler ?? sourcePost?.isSpoiler ?? false),
+        tags: (() => {
+          const inlineHashtags = Array.from(
+            new Set(
+              ` ${finalBody}`
+                .match(/#([a-z0-9_]+)/gi)
+                ?.map((t) => t.slice(1).toLowerCase()) || []
+            )
+          );
+          const baseTags = String(tagString || "").split(",").map((t: string) => t.trim().toLowerCase()).filter(Boolean);
+          return Array.from(new Set([...baseTags, ...inlineHashtags])).join(",") || "general";
+        })(),
         crosspostOfId: sourcePost ? sourcePost.id : null,
         boardId: board.id,
         authorId: user.id,
