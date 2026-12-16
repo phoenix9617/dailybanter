@@ -60,7 +60,7 @@ function buildFallbackEnrichment(post: {
   boardName: string;
 }): SeoEnrichmentResult {
   const cleanBody = String(post.body || "").replace(/\s+/g, " ").trim();
-  const baseSentence = cleanBody || `${post.title} â€” community coverage on Daily Banter (${post.boardName}).`;
+  const baseSentence = cleanBody || `${post.title} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â community coverage on Daily Banter (${post.boardName}).`;
   const seoTitle = post.title.length > 65 ? `${post.title.slice(0, 62).trim()}...` : post.title;
   const descSource = `${baseSentence}`;
   const seoDescription =
@@ -85,7 +85,7 @@ export async function generateSeoEnrichment(input: {
 }): Promise<SeoEnrichmentResult> {
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   if (!apiKey) {
-    console.warn('[seo-enrichment] Gemini failed or key missing, using fallback:', err);
+    console.warn('[seo-enrichment] GEMINI_API_KEY missing, using fallback');
     return buildFallbackEnrichment(input);
   }
 
@@ -132,7 +132,7 @@ export async function generateSeoEnrichment(input: {
     };
   } catch (err) {
     console.error("generateSeoEnrichment error:", err);
-    console.warn('[seo-enrichment] Gemini failed or key missing, using fallback:', err);
+    console.warn('[seo-enrichment] GEMINI_API_KEY missing, using fallback');
     return buildFallbackEnrichment(input);
   }
 }
