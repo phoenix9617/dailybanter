@@ -47,6 +47,12 @@ model Post {
   flair         String?
   isSpoiler     Boolean    @default(false)
   crosspostOfId String?
+  seoTitle      String?
+  seoDescription String?
+  seoSummary    String?
+  seoBackground String?
+  seoKeywords   String?
+  seoEnrichedAt DateTime?
   createdAt DateTime   @default(now())
   editedAt  DateTime?
   boardId   String

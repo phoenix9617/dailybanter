@@ -1,4 +1,5 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { enrichPendingPostsBatch } from "@/lib/seo-enrichment";
 import { prisma } from "@/lib/prisma";
 import { fetchAllFreeFeedItems } from "@/lib/free-feeds";
 import { ensureCoreBoards } from "@/lib/boards";
@@ -79,8 +80,15 @@ async function runFreeFeedsCron(req: Request) {
       }
     }
 
+    let seoEnriched = { processed: 0, enriched: 0 };
+    try {
+      seoEnriched = await enrichPendingPostsBatch(8);
+    } catch (seoErr) {
+      console.error("Cron SEO enrichment warning:", seoErr);
+    }
     return NextResponse.json({
       ok: true,
+      seoEnriched,
       fetched: items.length,
       created,
       skipped,

@@ -1,4 +1,5 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { enrichPendingPostsBatch } from "@/lib/seo-enrichment";
 import { syncSportsDb } from "@/lib/sportsdb";
 
 function isAuthorized(req: Request): boolean {
@@ -34,6 +35,12 @@ async function handleSync(req: Request) {
     return NextResponse.json(result, { status: 200 });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
+    let seoEnriched = { processed: 0, enriched: 0 };
+    try {
+      seoEnriched = await enrichPendingPostsBatch(8);
+    } catch (seoErr) {
+      console.error("Cron SEO enrichment warning:", seoErr);
+    }
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
 }

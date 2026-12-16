@@ -5,7 +5,9 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import Link from "next/link";
 import { getPostPath, slugifyTitle } from "@/lib/post-url";
+import { getRelatedPosts } from "@/lib/related-posts";
 import PostThreadClient, {
   type SidebarBoardItem,
   type ThreadCommentNode,
@@ -106,21 +108,31 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://dailybanter.site";
   const canonicalUrl = `${baseUrl}${canonicalPath}`;
-  const description =
-    (post.body || `Discussion in r/${post.board.slug} on DailyBanter.`)
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 160);
+  const metaTitle = post.seoTitle?.trim() || `${post.title} | r/${post.board.slug}`;
+  const description = (
+    post.seoDescription?.trim() ||
+    post.seoSummary?.trim() ||
+    post.body ||
+    `Discussion in r/${post.board.slug} on DailyBanter.`
+  )
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 160);
   const images = extractImages(post.imageUrl, post.imageUrls);
+  const parsedKeywords = (post.seoKeywords || post.tags || "")
+    .split(",")
+    .map((k) => k.trim())
+    .filter(Boolean);
 
   return {
-    title: `${post.title} | r/${post.board.slug}`,
+    title: metaTitle,
     description,
+    ...(parsedKeywords.length > 0 ? { keywords: parsedKeywords } : {}),
     alternates: {
       canonical: canonicalUrl,
     },
     openGraph: {
-      title: post.title,
+      title: metaTitle,
       description,
       url: canonicalUrl,
       type: "article",
@@ -129,7 +141,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     },
     twitter: {
       card: images.length > 0 ? "summary_large_image" : "summary",
-      title: post.title,
+      title: metaTitle,
       description,
       images: images.length > 0 ? [images[0]] : undefined,
     },
@@ -172,13 +184,14 @@ async function DynamicPostThread({ params }: PageProps) {
     );
   }
 
-  const [session, boardPostCount, allBoards] = await Promise.all([
+  const [session, boardPostCount, allBoards, relatedPosts] = await Promise.all([
     getSessionUser(),
     prisma.post.count({ where: { boardId: post.boardId, isSpam: false } }),
     prisma.board.findMany({
       select: { slug: true, name: true },
       orderBy: { slug: "asc" },
     }),
+    getRelatedPosts({ postId: post.id, boardSlug: post.board.slug, tags: post.tags, limit: 5 }),
   ]);
 
   const upvotes = post.votes.filter((v) => v.value === 1).length;
@@ -201,8 +214,8 @@ async function DynamicPostThread({ params }: PageProps) {
     "@context": "https://schema.org",
     "@type": "DiscussionForumPosting",
     url: discussionUrl,
-    headline: post.title,
-    articleBody: post.body || post.title,
+    headline: post.seoTitle?.trim() || post.title,
+    articleBody: post.seoSummary?.trim() || post.body || post.title,
     datePublished: post.createdAt.toISOString(),
     dateModified: (post.editedAt || post.createdAt).toISOString(),
     author: {
@@ -278,19 +291,77 @@ async function DynamicPostThread({ params }: PageProps) {
         boards={sidebarBoards}
         currentUsername={session?.username ?? null}
       />
+      <section
+        aria-label="Article summary and related discussions"
+        className="mx-auto mt-6 max-w-5xl rounded-xl border border-zinc-800 bg-zinc-950/70 p-4 text-sm text-zinc-200"
+      >
+        {(post.seoSummary || post.seoBackground) && (
+          <div className="mb-4 space-y-2 border-b border-zinc-800/80 pb-4">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-amber-400">
+              Overview &amp; Context
+            </h2>
+            {post.seoSummary && (
+              <p className="leading-relaxed text-zinc-200">{post.seoSummary}</p>
+            )}
+            {post.seoBackground && (
+              <p className="leading-relaxed text-zinc-400">{post.seoBackground}</p>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-cyan-400">
+            Related in r/{post.board.slug} &amp; Across DailyBanter
+          </h2>
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <Link href="/" className="text-zinc-400 hover:text-white underline-offset-2 hover:underline">
+              Home
+            </Link>
+            <Link
+              href={`/r/${encodeURIComponent(post.board.slug)}`}
+              className="text-cyan-300 hover:text-cyan-200 underline-offset-2 hover:underline"
+            >
+              More in r/{post.board.slug}
+            </Link>
+          </div>
+        </div>
+
+        {relatedPosts.length > 0 ? (
+          <ul className="space-y-2">
+            {relatedPosts.map((rel) => (
+              <li key={rel.id} className="flex items-baseline justify-between gap-3 text-sm">
+                <Link
+                  href={rel.href}
+                  className="text-zinc-100 hover:text-cyan-300 underline-offset-2 hover:underline"
+                >
+                  {rel.title}
+                </Link>
+                <Link
+                  href={`/r/${encodeURIComponent(rel.boardSlug)}`}
+                  className="shrink-0 text-xs text-zinc-400 hover:text-zinc-200"
+                >
+                  r/{rel.boardSlug}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-zinc-400">
+            Explore more threads in{" "}
+            <Link href={`/r/${encodeURIComponent(post.board.slug)}`} className="text-cyan-300 underline">
+              r/{post.board.slug}
+            </Link>
+            .
+          </p>
+        )}
+      </section>
     </>
   );
 }
 
-export default function PostDetailPage({ params }: PageProps) {
+export default function PostThreadPage({ params }: PageProps) {
   return (
-    <Suspense
-      fallback={
-        <main className="min-h-screen bg-[#0B0D0E] text-neutral-400 flex items-center justify-center p-6">
-          <div className="text-sm">Loading discussion thread...</div>
-        </main>
-      }
-    >
+    <Suspense fallback={<div className="mx-auto max-w-5xl p-6 text-sm text-zinc-400">Loading thread...</div>}>
       <DynamicPostThread params={params} />
     </Suspense>
   );
