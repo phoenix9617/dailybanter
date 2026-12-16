@@ -75,6 +75,34 @@ function buildFallbackEnrichment(post: {
   };
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function getRetryDelayMs(err: unknown, attempt: number): number {
+  const rawMsg = err instanceof Error ? err.message : String(err ?? "");
+  const matchSec = rawMsg.match(/retryDelay["']?s*[:=]s*["']?(d+(?:.d+)?)s/i)
+    || rawMsg.match(/retry ins+(d+(?:.d+)?)s/i);
+  if (matchSec) {
+    const parsedSec = Number(matchSec[1]);
+    if (Number.isFinite(parsedSec) && parsedSec > 0) {
+      return Math.min(Math.ceil(parsedSec * 1000) + 500, 70000);
+    }
+  }
+  return Math.min(2000 * Math.pow(2, attempt), 20000);
+}
+
+function isRetriableError(err: unknown): boolean {
+  const status = typeof err === "object" && err !== null && "status" in err
+    ? Number((err as { status?: unknown }).status)
+    : undefined;
+  if (status === 429 || status === 503 || status === 500 || status === 502 || status === 504) {
+    return true;
+  }
+  const msg = (err instanceof Error ? err.message : String(err ?? "")).toLowerCase();
+  return msg.includes("429") || msg.includes("503") || msg.includes("resource_exhausted") || msg.includes("unavailable") || msg.includes("high demand");
+}
+
 export async function generateSeoEnrichment(input: {
   title: string;
   body: string;
@@ -85,7 +113,7 @@ export async function generateSeoEnrichment(input: {
 }): Promise<SeoEnrichmentResult> {
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   if (!apiKey) {
-    console.warn('[seo-enrichment] GEMINI_API_KEY missing, using fallback');
+    console.warn('[seo-enrichment] Gemini API failed after retries, using fallback');
     return buildFallbackEnrichment(input);
   }
 
@@ -104,14 +132,35 @@ export async function generateSeoEnrichment(input: {
       `Source Excerpt / Body: ${input.body.slice(0, 2500)}`,
     ].join("\n");
 
-    const response = await ai.models.generateContent({
-      model: process.env.GEMINI_SEO_MODEL || "gemini-3.5-flash-lite",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: SEO_RESPONSE_SCHEMA,
-      },
-    });
+    const model = process.env.GEMINI_SEO_MODEL || "gemini-3.5-flash-lite";
+    const maxAttempts = 3;
+    let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      try {
+        response = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            responseMimeType: "application/json",
+            responseSchema: SEO_RESPONSE_SCHEMA,
+          },
+        });
+        break;
+      } catch (attemptErr) {
+        if (attempt < maxAttempts - 1 && isRetriableError(attemptErr)) {
+          const waitMs = getRetryDelayMs(attemptErr, attempt);
+          console.warn(`[seo-enrichment] Transient error on attempt ${attempt + 1}/${maxAttempts}, waiting ${waitMs}ms before retry...`);
+          await sleep(waitMs);
+          continue;
+        }
+        throw attemptErr;
+      }
+    }
+
+    if (!response) {
+      throw new Error("Empty response from Gemini after retry loop");
+    }
 
     const rawText = response.text || "";
     const parsed = JSON.parse(rawText) as Partial<SeoEnrichmentResult>;
@@ -206,10 +255,17 @@ export async function enrichPendingPostsBatch(limit = 15, force = false): Promis
     take: Math.max(1, Math.min(limit, 50)),
   });
 
+  const delayMsRaw = Number(process.env.GEMINI_SEO_DELAY_MS ?? 4200);
+  const delayMs = Number.isFinite(delayMsRaw) && delayMsRaw >= 0 ? Math.min(delayMsRaw, 30000) : 4200;
+
   let enrichedCount = 0;
-  for (const item of candidates) {
+  for (let i = 0; i < candidates.length; i += 1) {
+    const item = candidates[i];
     const ok = await enrichPostById(item.id, force);
     if (ok) enrichedCount += 1;
+    if (delayMs > 0 && i < candidates.length - 1) {
+      await sleep(delayMs);
+    }
   }
 
   return { processed: candidates.length, enriched: enrichedCount };
