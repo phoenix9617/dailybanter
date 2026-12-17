@@ -80,7 +80,7 @@ async function resolveFallbackOgImage(articleUrl: string | null, title: string):
   try {
     const res = await fetch(articleUrl, {
       redirect: "follow",
-      signal: AbortSignal.timeout(2500),
+      signal: AbortSignal.timeout(1200),
       headers: {
         "User-Agent": "Mozilla/5.0 (compatible; DailyBanterBot/1.0; +https://dailybanter.site)",
         Accept: "text/html,application/xhtml+xml",
@@ -150,7 +150,7 @@ async function runFinnhubCron(req: Request) {
       fhCategories.map((category) =>
         fetchFinnhubNews({
           category,
-          limit: 50,
+          limit: 25,
         })
       )
     );
@@ -173,7 +173,7 @@ async function runFinnhubCron(req: Request) {
 
         const targetBoardId = boardBySlug.get(item.boardSlug.toLowerCase()) || fallbackBoardId;
         let safeImageUrl = sanitizeIngestedImageUrl(item.imageUrl, item.title);
-        if (!safeImageUrl && item.url && ogLookups < 8) {
+        if (!safeImageUrl && item.url && ogLookups < 3) {
           ogLookups += 1;
           safeImageUrl = await resolveFallbackOgImage(item.url, item.title);
         }
@@ -200,7 +200,7 @@ async function runFinnhubCron(req: Request) {
 
     let seoEnriched = { processed: 0, enriched: 0 };
     try {
-      seoEnriched = await enrichPendingPostsBatch(5);
+      seoEnriched = await enrichPendingPostsBatch(3);
     } catch (seoErr) {
       console.error("Cron SEO enrichment warning:", seoErr);
     }
