@@ -56,7 +56,7 @@ async function runBoardsCron(req: Request) {
 
     const targetBoards = boards
       .sort((a, b) => a._count.posts - b._count.posts)
-      .slice(0, 6);
+      .slice(0, 12);
 
     const dedupe = await createDedupeIndex(800);
 
@@ -93,7 +93,7 @@ async function runBoardsCron(req: Request) {
 
       let boardCreated = 0;
       for (const item of candidates) {
-        if (boardCreated >= 2) break;
+        if (boardCreated >= 4) break;
         if (dedupe.isDuplicate({ title: item.title, url: item.url })) {
           skipped += 1;
           continue;

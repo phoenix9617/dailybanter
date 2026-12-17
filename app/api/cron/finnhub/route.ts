@@ -147,7 +147,7 @@ async function runFinnhubCron(req: Request) {
 
     const articles = await fetchFinnhubNews({
       category: "general",
-      limit: 25,
+      limit: 50,
     });
 
     const dedupe = await createDedupeIndex(800);

@@ -317,13 +317,13 @@ export async function fetchPubMedArticles(
 
 export async function fetchAllFreeFeedItems(): Promise<FreeFeedItem[]> {
   const results = await Promise.allSettled([
-    fetchGdeltItems(10),
-    fetchHackerNewsItems(10),
-    fetchGitHubTrendingRepos(8),
-    fetchNvdRecentCves(6),
-    fetchSteamTopGames(6),
-    fetchNhtsaRecalls("Toyota", "Camry", "2024", 5),
-    fetchPubMedArticles("artificial intelligence OR medicine", 6),
+    fetchGdeltItems(25),
+    fetchHackerNewsItems(25),
+    fetchGitHubTrendingRepos(12),
+    fetchNvdRecentCves(15),
+    fetchSteamTopGames(10),
+    fetchNhtsaRecalls("Toyota", "Camry", "2024", 8),
+    fetchPubMedArticles("artificial intelligence OR medicine", 15),
   ]);
 
   const combined: FreeFeedItem[] = [];
