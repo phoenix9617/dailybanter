@@ -145,10 +145,18 @@ async function runFinnhubCron(req: Request) {
       return NextResponse.json({ error: "No boards found in database." }, { status: 400 });
     }
 
-    const articles = await fetchFinnhubNews({
-      category: "general",
-      limit: 50,
-    });
+    const fhCategories = ["general", "forex", "crypto", "merger"];
+    const fhResults = await Promise.allSettled(
+      fhCategories.map((category) =>
+        fetchFinnhubNews({
+          category,
+          limit: 50,
+        })
+      )
+    );
+    const articles = fhResults.flatMap((r) =>
+      r.status === "fulfilled" && Array.isArray(r.value) ? r.value : []
+    );
 
     const dedupe = await createDedupeIndex(800);
     let ogLookups = 0;
@@ -192,7 +200,7 @@ async function runFinnhubCron(req: Request) {
 
     let seoEnriched = { processed: 0, enriched: 0 };
     try {
-      seoEnriched = await enrichPendingPostsBatch(8);
+      seoEnriched = await enrichPendingPostsBatch(5);
     } catch (seoErr) {
       console.error("Cron SEO enrichment warning:", seoErr);
     }

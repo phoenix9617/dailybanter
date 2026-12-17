@@ -45,10 +45,18 @@ async function runNewsCron(req: Request) {
       return NextResponse.json({ error: "No boards found in database." }, { status: 400 });
     }
 
-    const articles = await fetchNewsDataArticles({
-      language: "en",
-      categories: ["business", "politics", "technology", "sports", "top"],
-    });
+    const newsCategories = ["top", "business", "politics", "technology", "sports"];
+    const perCatResults = await Promise.allSettled(
+      newsCategories.map((category) =>
+        fetchNewsDataArticles({
+          language: "en",
+          categories: [category],
+        })
+      )
+    );
+    const articles = perCatResults.flatMap((r) =>
+      r.status === "fulfilled" && Array.isArray(r.value) ? r.value : []
+    );
 
     const dedupe = await createDedupeIndex(800);
     let created = 0;
@@ -86,7 +94,7 @@ async function runNewsCron(req: Request) {
 
     let seoEnriched = { processed: 0, enriched: 0 };
     try {
-      seoEnriched = await enrichPendingPostsBatch(8);
+      seoEnriched = await enrichPendingPostsBatch(5);
     } catch (seoErr) {
       console.error("Cron SEO enrichment warning:", seoErr);
     }
