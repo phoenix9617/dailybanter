@@ -42,7 +42,7 @@ export async function generateMetadata({
   }
 
   if (!hasValidDbUrl()) {
-    const canonicalPath = `/?board=${encodeURIComponent(boardSlug)}`;
+    const canonicalPath = `/r/${encodeURIComponent(boardSlug)}`;
     return {
       title: `${boardSlug} Discussions & Threads`,
       description: `Latest discussions, links, and threads in ${boardSlug} on DailyBanter.`,
@@ -71,7 +71,7 @@ export async function generateMetadata({
 
     const boardTitle = board.name || board.slug;
     const hasPosts = board._count.posts > 0;
-    const canonicalPath = `/?board=${encodeURIComponent(board.slug)}`;
+    const canonicalPath = `/r/${encodeURIComponent(board.slug)}`;
     const desc =
       board.description?.trim() ||
       `Latest discussions, links, and threads in ${boardTitle} on DailyBanter.`;
