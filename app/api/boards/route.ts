@@ -7,13 +7,19 @@ const DEFAULT_BOARDS = [
   { slug: "politics", name: "b/politics", description: "Uncensored political debate from every angle." },
   { slug: "tech", name: "b/tech", description: "Software, AI, hardware, and open-source builders." },
   { slug: "unpopular", name: "b/unpopular", description: "Say the quiet part out loud." },
+  { slug: "stores", name: "b/stores", description: "Showcase and promote your online or brick-and-mortar store." },
+  { slug: "products", name: "b/products", description: "Advertise physical or digital products, drops, and deals." },
+  { slug: "websites", name: "b/websites", description: "Share and promote your website, blog, tool, or newsletter." },
+  { slug: "apps", name: "b/apps", description: "Showcase your mobile, desktop, browser extension, or web app." },
 ];
 
 export async function GET() {
   try {
     let boards = await prisma.board.findMany({ orderBy: { createdAt: "asc" } });
-    if (boards.length === 0) {
-      for (const b of DEFAULT_BOARDS) {
+    const existingSlugs = new Set(boards.map((b) => b.slug));
+    const missingBoards = DEFAULT_BOARDS.filter((b) => !existingSlugs.has(b.slug));
+    if (missingBoards.length > 0) {
+      for (const b of missingBoards) {
         await prisma.board.upsert({
           where: { slug: b.slug },
           update: {},
