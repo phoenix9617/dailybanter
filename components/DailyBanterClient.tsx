@@ -804,6 +804,7 @@ export default function DailyBanterApp() {
   const [newPostUrl, setNewPostUrl] = useState("");
   const [loadingLinkPreview, setLoadingLinkPreview] = useState(false);
   const [lastPreviewedUrl, setLastPreviewedUrl] = useState("");
+  const [linkPreviewImageUrl, setLinkPreviewImageUrl] = useState("");
   const fetchLinkPreview = async (rawUrl: string) => {
     const trimmed = rawUrl.trim();
     if (!/^https?:\/\//i.test(trimmed) || trimmed === lastPreviewedUrl) return;
@@ -815,6 +816,9 @@ export default function DailyBanterApp() {
       setLastPreviewedUrl(trimmed);
       if (data.title && !newPostTitle.trim()) {
         setNewPostTitle(data.title);
+      }
+            if (data.imageUrl && /^https?:\/\//i.test(String(data.imageUrl))) {
+        setLinkPreviewImageUrl(String(data.imageUrl));
       }
       if (data.description && !newPostBody.trim()) {
         setNewPostBody(data.description);
@@ -1320,8 +1324,8 @@ export default function DailyBanterApp() {
           body: newPostBody.trim(),
           url: newPostUrl.trim() || undefined,
           flair: newPostFlair.trim() || undefined,
-          imageUrl: uploadedUrls[0] || undefined,
-          imageUrls: uploadedUrls.length > 0 ? uploadedUrls : undefined,
+          imageUrl: uploadedUrls[0] || linkPreviewImageUrl || undefined,
+          imageUrls: uploadedUrls.length > 0 ? uploadedUrls : (linkPreviewImageUrl ? [linkPreviewImageUrl] : undefined),
           category: newPostCategory,
           tags: [newPostCategory, ...parsedTags.filter((t) => t !== newPostCategory)],
           pollOptions: cleanPollOptions.length >= 2 ? cleanPollOptions : undefined,
@@ -1333,6 +1337,7 @@ export default function DailyBanterApp() {
         setNewPostTitle("");
         setNewPostBody("");
         setNewPostUrl("");
+        setLinkPreviewImageUrl("");
         setNewPostFlair("");
         setNewPostCategory("news");
         setNewPostTags("");
