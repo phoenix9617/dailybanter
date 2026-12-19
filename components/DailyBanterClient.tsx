@@ -774,6 +774,26 @@ export default function DailyBanterApp() {
 
   const [crosspostSource, setCrosspostSource] = useState<Post | null>(null);
   const [newPostBoard, setNewPostBoard] = useState("general");
+  const [boardSearchQuery, setBoardSearchQuery] = useState("");
+  const [isBoardDropdownOpen, setIsBoardDropdownOpen] = useState(false);
+  const [favoriteBoardSlugs, setFavoriteBoardSlugs] = useState<string[]>(() => {
+    if (typeof window === "undefined") return ["open-floor"];
+    try {
+      const raw = window.localStorage.getItem("dailybanter_favorite_boards");
+      const parsed = raw ? JSON.parse(raw) : null;
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : ["open-floor"];
+    } catch {
+      return ["open-floor"];
+    }
+  });
+  const toggleFavoriteBoard = (slug: string) => {
+    setFavoriteBoardSlugs((prev) => {
+      const exists = prev.includes(slug);
+      const next = exists ? prev.filter((s) => s !== slug) : [slug, ...prev];
+      try { window.localStorage.setItem("dailybanter_favorite_boards", JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
   const [newPostTitle, setNewPostTitle] = useState("");
   const [newPostBody, setNewPostBody] = useState("");
   const [newPostUrl, setNewPostUrl] = useState("");
@@ -2992,16 +3012,75 @@ export default function DailyBanterApp() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-neutral-400 mb-1">Board</label>
-                <select
-                  value={newPostBoard}
-                  onChange={(e) => setNewPostBoard(e.target.value)}
-                  className="w-full bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#40B9F5]"
-                >
-                  {boards.map((b) => (
-                    <option key={b.slug} value={b.slug}>b/{b.slug}</option>
-                  ))}
-                </select>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-neutral-400">Board</label>
+                  <span className="text-[11px] text-[#40B9F5] font-medium">b/{newPostBoard}</span>
+                </div>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={boardSearchQuery}
+                    onFocus={() => setIsBoardDropdownOpen(true)}
+                    onBlur={() => setTimeout(() => setIsBoardDropdownOpen(false), 150)}
+                    onChange={(e) => { setBoardSearchQuery(e.target.value); setIsBoardDropdownOpen(true); }}
+                    placeholder={`Search boards (current: b/${newPostBoard})...`}
+                    className="w-full bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#40B9F5]"
+                  />
+                  {isBoardDropdownOpen && (
+                    <div className="absolute z-30 mt-1 w-full max-h-48 overflow-y-auto rounded-xl border border-[#2A3036] bg-[#0E1113] shadow-xl divide-y divide-[#1A1F24]">
+                      {boards
+                        .filter((b) => {
+                          const q = boardSearchQuery.trim().toLowerCase().replace(/^b\//, "");
+                          if (!q) return true;
+                          return b.slug.toLowerCase().includes(q) || (b.name || "").toLowerCase().includes(q);
+                        })
+                        .slice(0, 40)
+                        .map((b) => {
+                          const isFav = favoriteBoardSlugs.includes(b.slug);
+                          const isSelected = newPostBoard === b.slug;
+                          return (
+                            <div
+                              key={b.slug}
+                              className={`flex items-center justify-between px-3 py-1.5 text-xs ${isSelected ? "bg-[#40B9F5]/15 text-white" : "text-neutral-200 hover:bg-[#14181B]"}`}
+                            >
+                              <button
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => { setNewPostBoard(b.slug); setBoardSearchQuery(""); setIsBoardDropdownOpen(false); }}
+                                className="flex-1 text-left truncate py-0.5"
+                              >
+                                b/{b.slug}
+                              </button>
+                              <button
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => toggleFavoriteBoard(b.slug)}
+                                title={isFav ? "Remove from favorites" : "Add to favorites"}
+                                className={`ml-2 px-1 ${isFav ? "text-amber-400" : "text-neutral-500 hover:text-neutral-300"}`}
+                              >
+                                {isFav ? "?" : "?"}
+                              </button>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
+                </div>
+                <div className="mt-2">
+                  <label className="block text-[11px] font-semibold text-neutral-400 mb-1">Favorites</label>
+                  <select
+                    value={favoriteBoardSlugs.includes(newPostBoard) ? newPostBoard : ""}
+                    onChange={(e) => { if (e.target.value) { setNewPostBoard(e.target.value); setBoardSearchQuery(""); } }}
+                    className="w-full bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#40B9F5]"
+                  >
+                    <option value="">Jump to a favorite board...</option>
+                    {boards
+                      .filter((b) => favoriteBoardSlugs.includes(b.slug))
+                      .map((b) => (
+                        <option key={b.slug} value={b.slug}>? b/{b.slug}</option>
+                      ))}
+                  </select>
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-neutral-400 mb-1">Category *</label>
