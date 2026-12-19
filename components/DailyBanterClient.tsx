@@ -760,6 +760,11 @@ export default function DailyBanterApp() {
   const [activeProfile, setActiveProfile] = useState<UserProfile | null>(null);
   const [profileTab, setProfileTab] = useState<"overview" | "posts" | "comments" | "saved">("overview");
   const [profileFlairInput, setProfileFlairInput] = useState("");
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [settingsFlairInput, setSettingsFlairInput] = useState("");
+  const [settingsStatus, setSettingsStatus] = useState("");
+  const [savingSettings, setSavingSettings] = useState(false);
   const [savingFlair, setSavingFlair] = useState(false);
 
   const [isAuthOpen, setIsAuthOpen] = useState(false);
@@ -1504,24 +1509,60 @@ export default function DailyBanterApp() {
                     </span>
                   )}
                 </button>
-                <button
-                  onClick={() => openUserProfile(user.username)}
-                  className="hidden md:flex items-center gap-2 bg-[#181C1F] hover:bg-[#22272B] rounded-full px-3 py-1.5 text-xs text-neutral-200 font-semibold transition-colors"
-                  title="View your profile & Rep"
-                >
-                  <UserCheck className="w-3.5 h-3.5 text-[#40B9F5]" />
-                  <span>u/{user.username}</span>
-                  <span className="px-1.5 py-0.5 rounded-full bg-[#40B9F5]/15 text-[#63C6F7] font-bold">
-                    {user.totalRep}
-                  </span>
-                </button>
-                <button
-                  onClick={handleLogout}
-                  title="Log out"
-                  className="p-2 rounded-full bg-[#181C1F] hover:bg-[#22272B] text-neutral-400 hover:text-white"
-                >
-                  <LogOut className="w-4 h-4" />
-                </button>
+                <div className="relative">
+  <button
+    type="button"
+    onClick={() => setIsAccountMenuOpen((prev) => !prev)}
+    title="Account menu"
+    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#14181B] border border-[#2A3036] hover:border-[#40B9F5] text-xs font-semibold text-white"
+  >
+    <span>u/{user.username}</span>
+    <span className="text-[10px] text-neutral-400">{isAccountMenuOpen ? "?" : "?"}</span>
+  </button>
+  {isAccountMenuOpen && (
+    <>
+      <div
+        className="fixed inset-0 z-30"
+        onClick={() => setIsAccountMenuOpen(false)}
+      />
+      <div className="absolute right-0 mt-1.5 w-44 rounded-xl border border-[#2A3036] bg-[#0E1113] shadow-2xl py-1 z-40 text-xs">
+        <button
+          type="button"
+          onClick={() => {
+            setIsAccountMenuOpen(false);
+            openUserProfile(user.username);
+          }}
+          className="w-full text-left px-3.5 py-2 text-neutral-200 hover:bg-[#14181B] hover:text-white"
+        >
+          Profile
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setIsAccountMenuOpen(false);
+            setSettingsStatus("");
+            setSettingsFlairInput(activeProfile?.flair || "");
+            setIsSettingsOpen(true);
+          }}
+          className="w-full text-left px-3.5 py-2 text-neutral-200 hover:bg-[#14181B] hover:text-white"
+        >
+          Settings
+        </button>
+        <div className="my-1 border-t border-[#1E2328]" />
+        <button
+          type="button"
+          onClick={async () => {
+            setIsAccountMenuOpen(false);
+            await handleLogout();
+          }}
+          className="w-full text-left px-3.5 py-2 text-red-400 hover:bg-red-500/10"
+        >
+          Log out
+        </button>
+      </div>
+    </>
+  )}
+</div>
               </>
             ) : (
               <button
@@ -3310,7 +3351,96 @@ export default function DailyBanterApp() {
           </form>
         </div>
       )}
-    </div>
+          {isSettingsOpen && (
+        <div
+          onClick={() => setIsSettingsOpen(false)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#0E1113] border border-[#22272B] rounded-2xl w-full max-w-md p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-white">Account Settings</h3>
+              <button
+                type="button"
+                onClick={() => setIsSettingsOpen(false)}
+                className="text-neutral-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {settingsStatus && (
+              <div className="p-2.5 rounded-lg bg-[#14181B] border border-[#2A3036] text-xs text-[#63C6F7]">
+                {settingsStatus}
+              </div>
+            )}
+            <div>
+              <label className="block text-xs font-semibold text-neutral-400 mb-1">Profile Flair</label>
+              <input
+                type="text"
+                maxLength={40}
+                value={settingsFlairInput}
+                onChange={(e) => setSettingsFlairInput(e.target.value)}
+                placeholder="Optional flair"
+                className="w-full bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#40B9F5]"
+              />
+            </div>
+            <div className="flex items-center justify-between pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  try { window.localStorage.removeItem("dailybanter_favorite_boards"); } catch {}
+                  setFavoriteBoardSlugs(["open-floor"]);
+                  setSettingsStatus("Favorite boards reset to b/open-floor.");
+                }}
+                className="text-xs text-neutral-400 hover:text-white"
+              >
+                Reset favorite boards
+              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsSettingsOpen(false)}
+                  className="px-3 py-1.5 rounded-xl border border-[#2A3036] text-xs text-neutral-300"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  disabled={savingSettings}
+                  onClick={async () => {
+                    setSavingSettings(true);
+                    setSettingsStatus("");
+                    try {
+                      const res = await fetch("/api/profile", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ flair: settingsFlairInput.trim() }),
+                      });
+                      const data = await safeJson(res);
+                      if (!res.ok) {
+                        setSettingsStatus(data.error || "Failed to save settings.");
+                        return;
+                      }
+                      if (activeProfile && user && activeProfile.username === user.username) {
+                        setActiveProfile({ ...activeProfile, flair: data.flair ?? settingsFlairInput.trim() });
+                      }
+                      setSettingsStatus("Settings saved.");
+                    } finally {
+                      setSavingSettings(false);
+                    }
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-[#40B9F5] text-black font-semibold text-xs disabled:opacity-60"
+                >
+                  {savingSettings ? "Saving..." : "Save"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+</div>
   );
 }
 
