@@ -2187,7 +2187,7 @@ export default function DailyBanterApp() {
                       );
                     })()}
 
-                    <GalleryBox images={post.images} title={post.title} maxHeightClass="max-h-[420px]" />
+                    <GalleryBox images={post.images} title={post.title} maxHeightClass={post.url ? "max-h-[220px]" : "max-h-[320px]"} />
 
                     {post.poll && (
                       <PollBox
