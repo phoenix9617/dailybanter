@@ -819,12 +819,6 @@ export default function DailyBanterApp() {
       if (data.description && !newPostBody.trim()) {
         setNewPostBody(data.description);
       }
-      if (typeof setNewPostSubtitle === "function" && data.source) {
-        setNewPostSubtitle((prev: string) => prev || data.source);
-      }
-      if (typeof setNewPostImageUrl === "function" && data.imageUrl) {
-        setNewPostImageUrl((prev: string) => prev || data.imageUrl);
-      }
     } catch {
       // ignore unfurl failures so user can type manually
     } finally {
