@@ -1517,7 +1517,7 @@ export default function DailyBanterApp() {
     className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#14181B] border border-[#2A3036] hover:border-[#40B9F5] text-xs font-semibold text-white"
   >
     <span>u/{user.username}</span>
-    <span className="text-[10px] text-neutral-400">{isAccountMenuOpen ? "?" : "?"}</span>
+    <ChevronDown className={`w-3.5 h-3.5 text-neutral-400 transition-transform ${isAccountMenuOpen ? "rotate-180" : ""}`} />
   </button>
   {isAccountMenuOpen && (
     <>
