@@ -2990,19 +2990,31 @@ export default function DailyBanterApp() {
               </div>
             )}
 
-            <div>
-              <label className="block text-xs font-semibold text-neutral-400 mb-1">Board</label>
-              <select
-                value={newPostBoard}
-                onChange={(e) => setNewPostBoard(e.target.value)}
-                className="w-full bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#40B9F5]"
-              >
-                {boards.map((b) => (
-                  <option key={b.slug} value={b.slug}>
-                    b/{b.slug}
-                  </option>
-                ))}
-              </select>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-neutral-400 mb-1">Board</label>
+                <select
+                  value={newPostBoard}
+                  onChange={(e) => setNewPostBoard(e.target.value)}
+                  className="w-full bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#40B9F5]"
+                >
+                  {boards.map((b) => (
+                    <option key={b.slug} value={b.slug}>b/{b.slug}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-neutral-400 mb-1">Category *</label>
+                <select
+                  value={newPostCategory}
+                  onChange={(e) => setNewPostCategory(e.target.value)}
+                  className="w-full bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#40B9F5]"
+                >
+                  {CATEGORY_TAGS.map((cat) => (
+                    <option key={cat.slug} value={cat.slug}>{cat.label}</option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div>
@@ -3017,94 +3029,31 @@ export default function DailyBanterApp() {
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-neutral-400 mb-1">
-                Flair (optional)
-              </label>
-              <input
-                type="text"
-                maxLength={28}
-                value={newPostFlair}
-                onChange={(e) => setNewPostFlair(e.target.value)}
-                placeholder="Discussion, Hot Take..."
-                className="w-full bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#40B9F5]"
-              />
-            </div>
-
-            {!crosspostSource && (
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-neutral-400">
-                    Poll Options (optional)
-                  </label>
-                  {pollOptionsInput.length < 6 && (
-                    <button
-                      type="button"
-                      onClick={() => setPollOptionsInput([...pollOptionsInput, ""])}
-                      className="text-xs text-[#40B9F5] hover:underline font-semibold"
-                    >
-                      + Add option
-                    </button>
-                  )}
-                </div>
-                <div className="space-y-2">
-                  {pollOptionsInput.map((opt, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={opt}
-                        onChange={(e) => {
-                          const next = [...pollOptionsInput];
-                          next[idx] = e.target.value;
-                          setPollOptionsInput(next);
-                        }}
-                        placeholder={`Option ${idx + 1}`}
-                        className="flex-1 bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#40B9F5]"
-                      />
-                      {pollOptionsInput.length > 2 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPollOptionsInput(pollOptionsInput.filter((_, i) => i !== idx))
-                          }
-                          className="text-xs text-neutral-500 hover:text-red-400 px-1.5"
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
+            <details className="rounded-xl border border-[#22272B] bg-[#14181B]/60 px-3 py-2">
+              <summary className="text-xs font-semibold text-neutral-300 cursor-pointer select-none">
+                Add flair and tags
+              </summary>
+              <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  maxLength={28}
+                  value={newPostFlair}
+                  onChange={(e) => setNewPostFlair(e.target.value)}
+                  placeholder="Flair (Discussion, Hot Take...)"
+                  className="w-full bg-[#0E1113] border border-[#2A3036] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#40B9F5]"
+                />
+                <input
+                  type="text"
+                  value={newPostTags}
+                  onChange={(e) => setNewPostTags(e.target.value)}
+                  placeholder="Tags (tech, unpopular, general)"
+                  className="w-full bg-[#0E1113] border border-[#2A3036] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#40B9F5]"
+                />
               </div>
-            )}
-
-            {!crosspostSource && (
-              <div>
-                <label className="block text-xs font-semibold text-neutral-400 mb-1">
-                  Gallery Images (up to 8)
-                </label>
-                <label className="flex items-center gap-2 bg-[#14181B] border border-dashed border-[#2A3036] hover:border-[#40B9F5] rounded-xl px-3 py-2.5 text-xs text-neutral-300 cursor-pointer">
-                  <ImageIcon className="w-4 h-4 text-[#40B9F5]" />
-                  <span>
-                    {newPostImages.length > 0
-                      ? `${newPostImages.length} image(s) selected`
-                      : "Choose images..."}
-                  </span>
-                  <input
-                    type="file"
-                    multiple
-                    accept="image/jpeg,image/png,image/webp,image/gif"
-                    onChange={(e) => setNewPostImages(Array.from(e.target.files || []))}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-            )}
+            </details>
 
             <div>
-              <label className="block text-xs font-semibold text-neutral-400 mb-1">
-                Link (optional)
-              </label>
+              <label className="block text-xs font-semibold text-neutral-400 mb-1">Link (optional)</label>
               <input
                 type="url"
                 value={newPostUrl}
@@ -3125,36 +3074,65 @@ export default function DailyBanterApp() {
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-neutral-400 mb-1">
-                Category *
-              </label>
-              <select
-                value={newPostCategory}
-                onChange={(e) => setNewPostCategory(e.target.value)}
-                className="w-full bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#40B9F5]"
-              >
-                {CATEGORY_TAGS.map((cat) => (
-                  <option key={cat.slug} value={cat.slug}>
-                    {cat.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-neutral-400 mb-1">
-                Extra Tags (comma-separated)
-              </label>
-              <input
-                type="text"
-                value={newPostTags}
-                onChange={(e) => setNewPostTags(e.target.value)}
-                placeholder="tech, unpopular, general"
-                className="w-full bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#40B9F5]"
-              />
-            </div>
-
+            {!crosspostSource && (
+              <div className="flex flex-wrap gap-2">
+                <details className="flex-1 min-w-[200px] rounded-xl border border-[#22272B] bg-[#14181B]/60 px-3 py-2">
+                  <summary className="text-xs font-semibold text-neutral-300 cursor-pointer select-none">
+                    Images ({newPostImages.length}/8)
+                  </summary>
+                  <label className="mt-2 flex items-center gap-2 bg-[#0E1113] border border-dashed border-[#2A3036] hover:border-[#40B9F5] rounded-lg px-3 py-2 text-xs text-neutral-300 cursor-pointer">
+                    <span>{newPostImages.length > 0 ? `${newPostImages.length} selected` : "Choose images..."}</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      onChange={(e) => setNewPostImages(Array.from(e.target.files || []))}
+                      className="hidden"
+                    />
+                  </label>
+                </details>
+                <details className="flex-1 min-w-[200px] rounded-xl border border-[#22272B] bg-[#14181B]/60 px-3 py-2">
+                  <summary className="text-xs font-semibold text-neutral-300 cursor-pointer select-none">
+                    Poll (optional)
+                  </summary>
+                  <div className="mt-2 space-y-1.5">
+                    {pollOptionsInput.map((opt, idx) => (
+                      <div key={idx} className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={opt}
+                          onChange={(e) => {
+                            const next = [...pollOptionsInput];
+                            next[idx] = e.target.value;
+                            setPollOptionsInput(next);
+                          }}
+                          placeholder={`Option ${idx + 1}`}
+                          className="flex-1 bg-[#0E1113] border border-[#2A3036] rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-[#40B9F5]"
+                        />
+                        {pollOptionsInput.length > 2 && (
+                          <button
+                            type="button"
+                            onClick={() => setPollOptionsInput(pollOptionsInput.filter((_, i) => i !== idx))}
+                            className="text-[11px] text-neutral-500 hover:text-red-400 px-1"
+                          >
+                            ?
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {pollOptionsInput.length < 6 && (
+                      <button
+                        type="button"
+                        onClick={() => setPollOptionsInput([...pollOptionsInput, ""])}
+                        className="text-[11px] text-[#40B9F5] hover:underline font-semibold"
+                      >
+                        + Add option
+                      </button>
+                    )}
+                  </div>
+                </details>
+              </div>
+            )}
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"

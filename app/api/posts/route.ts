@@ -229,6 +229,9 @@ export async function POST(req: Request) {
       isSpoiler,
       pollOptions,
       crosspostOfId,
+      subtitle,
+      description,
+      source,
     } = await req.json();
 
     const board = await prisma.board.findUnique({ where: { slug: boardSlug } });
@@ -298,12 +301,28 @@ export async function POST(req: Request) {
     const finalImageUrls =
       cleanGallery.length > 0 ? JSON.stringify(cleanGallery) : null;
 
+    const cleanSubtitle = String(subtitle ?? description ?? "").trim().slice(0, 320);
+    const cleanSource = String(source ?? "").trim().slice(0, 80);
+    const safePreviewImage = imageUrl ? normalizeSafeUrl(imageUrl) : null;
+    const resolvedImageUrl =
+      cleanGallery[0] ||
+      safePreviewImage ||
+      (sourcePost && !crosspostOfId ? sourcePost.imageUrl || null : null);
+    const enrichedBody =
+      finalBody ||
+      (cleanSubtitle
+        ? cleanSource
+          ? cleanSubtitle + "\n\nSource: " + cleanSource
+          : cleanSubtitle
+        : "");
+
     const post = await prisma.post.create({
       data: {
         title: finalTitle,
-        body: finalBody,
+        body: enrichedBody,
+        seoDescription: cleanSubtitle || null,
         url: safeUrl,
-        imageUrl: finalImageUrl,
+        imageUrl: resolvedImageUrl,
         imageUrls: finalImageUrls,
         flair: cleanFlair,
         isSpoiler: Boolean(isSpoiler ?? sourcePost?.isSpoiler ?? false),
