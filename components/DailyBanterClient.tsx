@@ -805,26 +805,38 @@ export default function DailyBanterApp() {
   const [loadingLinkPreview, setLoadingLinkPreview] = useState(false);
   const [lastPreviewedUrl, setLastPreviewedUrl] = useState("");
   const [linkPreviewImageUrl, setLinkPreviewImageUrl] = useState("");
+  const [linkPreviewStatus, setLinkPreviewStatus] = useState("");
   const fetchLinkPreview = async (rawUrl: string) => {
     const trimmed = rawUrl.trim();
-    if (!/^https?:\/\//i.test(trimmed) || trimmed === lastPreviewedUrl) return;
+    if (!/^https?:\/\//i.test(trimmed)) return;
+    if (trimmed === lastPreviewedUrl && (newPostTitle.trim() || linkPreviewImageUrl)) return;
     setLoadingLinkPreview(true);
+    setLinkPreviewStatus("Fetching link preview...");
     try {
       const res = await fetch(`/api/link-preview?url=${encodeURIComponent(trimmed)}`);
-      if (!res.ok) return;
+      if (!res.ok) {
+        setLinkPreviewStatus("Could not auto-fill (site may block bots).");
+        return;
+      }
       const data = await res.json();
       setLastPreviewedUrl(trimmed);
       if (data.title && !newPostTitle.trim()) {
-        setNewPostTitle(data.title);
-      }
-            if (data.imageUrl && /^https?:\/\//i.test(String(data.imageUrl))) {
-        setLinkPreviewImageUrl(String(data.imageUrl));
+        setNewPostTitle(String(data.title));
       }
       if (data.description && !newPostBody.trim()) {
-        setNewPostBody(data.description);
+        setNewPostBody(String(data.description));
+      }
+      if (data.imageUrl && /^https?:\/\//i.test(String(data.imageUrl))) {
+        setLinkPreviewImageUrl(String(data.imageUrl));
+        setLinkPreviewStatus("Preview & image loaded.");
+      } else {
+        setLinkPreviewImageUrl("");
+        setLastPreviewedUrl("");
+        setLinkPreviewStatus("");
+        setLinkPreviewStatus(data.title ? "Preview loaded (no image)." : "No metadata found.");
       }
     } catch {
-      // ignore unfurl failures so user can type manually
+      setLinkPreviewStatus("Could not auto-fill (request failed).");
     } finally {
       setLoadingLinkPreview(false);
     }
@@ -3205,10 +3217,19 @@ export default function DailyBanterApp() {
               <input
                 type="url"
                 value={newPostUrl}
-                onChange={(e) => setNewPostUrl(e.target.value)}
+                onChange={(e) => { const v = e.target.value; setNewPostUrl(v); if (!v.trim()) { setLastPreviewedUrl(""); setLinkPreviewImageUrl(""); setLinkPreviewStatus(""); } }}
                 placeholder="https://..."
                 className="w-full bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#40B9F5]"
-               onPaste={(e) => { const pasted = e.clipboardData.getData("text"); if (pasted) { setTimeout(() => fetchLinkPreview(pasted), 50); } }} onBlur={() => fetchLinkPreview(newPostUrl)} />
+                onPaste={(e) => { const pasted = e.clipboardData.getData("text"); if (pasted) { setLastPreviewedUrl(""); setTimeout(() => fetchLinkPreview(pasted), 50); } }}
+                onBlur={() => fetchLinkPreview(newPostUrl)} />
+              {(loadingLinkPreview || linkPreviewStatus) && (
+                <div className="mt-1.5 flex items-center gap-2 text-xs text-neutral-400">
+                  {linkPreviewImageUrl && (
+                    <img src={linkPreviewImageUrl} alt="" className="w-10 h-7 object-cover rounded border border-[#2A3036]" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                  )}
+                  <span>{loadingLinkPreview ? "Fetching link preview..." : linkPreviewStatus}</span>
+                </div>
+              )}
             </div>
 
             <div>
