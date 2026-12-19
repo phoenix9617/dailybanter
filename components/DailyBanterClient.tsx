@@ -802,6 +802,35 @@ export default function DailyBanterApp() {
   const [newPostTitle, setNewPostTitle] = useState("");
   const [newPostBody, setNewPostBody] = useState("");
   const [newPostUrl, setNewPostUrl] = useState("");
+  const [loadingLinkPreview, setLoadingLinkPreview] = useState(false);
+  const [lastPreviewedUrl, setLastPreviewedUrl] = useState("");
+  const fetchLinkPreview = async (rawUrl: string) => {
+    const trimmed = rawUrl.trim();
+    if (!/^https?:\/\//i.test(trimmed) || trimmed === lastPreviewedUrl) return;
+    setLoadingLinkPreview(true);
+    try {
+      const res = await fetch(`/api/link-preview?url=${encodeURIComponent(trimmed)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setLastPreviewedUrl(trimmed);
+      if (data.title && !newPostTitle.trim()) {
+        setNewPostTitle(data.title);
+      }
+      if (data.description && !newPostBody.trim()) {
+        setNewPostBody(data.description);
+      }
+      if (typeof setNewPostSubtitle === "function" && data.source) {
+        setNewPostSubtitle((prev: string) => prev || data.source);
+      }
+      if (typeof setNewPostImageUrl === "function" && data.imageUrl) {
+        setNewPostImageUrl((prev: string) => prev || data.imageUrl);
+      }
+    } catch {
+      // ignore unfurl failures so user can type manually
+    } finally {
+      setLoadingLinkPreview(false);
+    }
+  };
   const [newPostFlair, setNewPostFlair] = useState("");
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [newPostCategory, setNewPostCategory] = useState<string>("news");
@@ -3180,7 +3209,7 @@ export default function DailyBanterApp() {
                 onChange={(e) => setNewPostUrl(e.target.value)}
                 placeholder="https://..."
                 className="w-full bg-[#14181B] border border-[#2A3036] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#40B9F5]"
-              />
+               onPaste={(e) => { const pasted = e.clipboardData.getData("text"); if (pasted) { setTimeout(() => fetchLinkPreview(pasted), 50); } }} onBlur={() => fetchLinkPreview(newPostUrl)} />
             </div>
 
             <div>
